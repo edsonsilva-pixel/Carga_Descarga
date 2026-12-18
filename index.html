@@ -613,7 +613,7 @@
         </div>
         <div>
           <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Tipo de Produto (Padrão)</label>
-          <input type="text" id="recTipoProduto" value="Adubos / Defensivos" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white outline-none" />
+          <input type="text" id="recTipoProduto" placeholder="Ex: Adubos / Defensivos" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white outline-none" />
         </div>
         <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
           <button type="button" onclick="fecharModalCabaceiro()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer">Salvar e Fechar</button>
@@ -736,11 +736,13 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Cód. Fornecedor</label>
-            <input type="text" id="editFornecedor" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <select id="editFornecedor" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold outline-none focus:border-emerald-500">
+              <!-- Preenchido via JS com fornecedores salvos -->
+            </select>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Tipo de Produto</label>
-            <input type="text" id="editTipoProduto" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <input type="text" id="editTipoProduto" placeholder="Ex: Adubos, Defensivos, Fita..." class="w-full px-3 py-2 rounded-lg border border-slate-300 placeholder:text-slate-400" />
           </div>
         </div>
         <div>
@@ -1441,6 +1443,14 @@
         ).join('');
         if (atual && fornecedoresSalvos.includes(atual)) sel.value = atual;
       }
+      const selEdit = document.getElementById('editFornecedor');
+      if (selEdit) {
+        const atualEdit = selEdit.value;
+        selEdit.innerHTML = fornecedoresSalvos.map(f =>
+          `<option value="${f.replace(/"/g, '&quot;')}">${f}</option>`
+        ).join('');
+        if (atualEdit && fornecedoresSalvos.includes(atualEdit)) selEdit.value = atualEdit;
+      }
       const ul = document.getElementById('listaFornecedoresSalvos');
       if (ul) {
         ul.innerHTML = fornecedoresSalvos.map((f, idx) => `
@@ -1543,8 +1553,18 @@
       document.getElementById('editPessoas').value = pes;
       document.getElementById('editPessoasPagar').value = pagar;
 
-      document.getElementById('editFornecedor').value = item.fornecedor || '';
-      document.getElementById('editTipoProduto').value = item.tipoProduto || '';
+      const selEditForn = document.getElementById('editFornecedor');
+      const fornItem = (item.fornecedor || '').trim();
+      const listaOpcoes = [...fornecedoresSalvos];
+      if (fornItem && !listaOpcoes.includes(fornItem)) {
+        listaOpcoes.unshift(fornItem);
+      }
+      selEditForn.innerHTML = listaOpcoes.map(f =>
+        `<option value="${f.replace(/"/g, '&quot;')}">${f}</option>`
+      ).join('');
+      selEditForn.value = fornItem || (listaOpcoes[0] || '');
+      const prodSalvo = (item.tipoProduto || '').trim();
+      document.getElementById('editTipoProduto').value = (prodSalvo === 'Adubos / Defensivos') ? '' : prodSalvo;
       document.getElementById('editChkCompraCif').checked = !!item.compraCif;
       document.getElementById('editChkCompraFob').checked = !!item.compraFob;
       document.getElementById('editChkVendaCif').checked = !!item.vendaCif;
@@ -1726,7 +1746,7 @@
         pessoas: pes,
         pessoasPagar,
         fornecedor: document.getElementById('rapFornecedor')?.value.trim() || document.getElementById('recFornecedor')?.value.trim() || '10002891 T.Fertil Gba',
-        tipoProduto: document.getElementById('rapTipoProduto')?.value.trim() || document.getElementById('recTipoProduto')?.value.trim() || 'Adubos / Defensivos',
+        tipoProduto: document.getElementById('rapTipoProduto')?.value.trim() || '',
         compraCif: !!document.getElementById('chkCompraCif')?.checked,
         compraFob: !!document.getElementById('chkCompraFob')?.checked,
         vendaCif: !!document.getElementById('chkVendaCif')?.checked,
@@ -1835,7 +1855,7 @@
       const nomeCabaceiro = document.getElementById('recNomeCabaceiro')?.value.trim() || 'Jose Maria de Sousa Silva';
       const cpfCabaceiro = document.getElementById('recCpfCabaceiro')?.value.trim() || '635.268.633-85';
       const fornPadrao = document.getElementById('recFornecedor')?.value.trim() || '10002891 T.Fertil Gba';
-      const prodPadrao = document.getElementById('recTipoProduto')?.value.trim() || 'Adubos / Defensivos';
+      const prodPadrao = document.getElementById('recTipoProduto')?.value.trim() || '';
 
       // ================================================================
       // 1. LOGO OFICIAL "Terra Fértil" (imagem exata incorporada)
