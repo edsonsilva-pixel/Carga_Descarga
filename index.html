@@ -257,9 +257,19 @@
             <input type="text" id="rapPesoTonCalc" readonly value="0,000" class="w-full px-2 py-2 rounded-lg border border-slate-200 bg-slate-100 font-bold text-slate-700 text-center outline-none cursor-not-allowed" />
           </div>
 
-          <div class="w-14 shrink-0">
+          <div class="w-20 shrink-0">
             <label id="lblRapValorUnit" class="block font-bold text-slate-600 text-[10px] uppercase mb-1">R$/Ton</label>
-            <input type="text" inputmode="decimal" id="rapValorTon" required value="19,00" oninput="atualizarPreviaRapida()" onblur="formatarValorUnitarioRapido()" class="w-full px-1.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-bold text-center outline-none" />
+            <div class="relative flex items-center">
+              <input type="text" inputmode="decimal" id="rapValorTon" required value="19,00" oninput="atualizarPreviaRapida()" onblur="formatarValorUnitarioRapido()" class="w-full pl-1.5 pr-5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-bold text-center outline-none" />
+              <div class="absolute right-0.5 inset-y-0.5 flex flex-col w-4">
+                <button type="button" onclick="ajustarValorUnitarioRapido(0.5)" class="flex-1 flex items-center justify-center text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 rounded-t cursor-pointer text-[8px] leading-none" title="Aumentar R$ 0,50">
+                  <i class="fa-solid fa-chevron-up"></i>
+                </button>
+                <button type="button" onclick="ajustarValorUnitarioRapido(-0.5)" class="flex-1 flex items-center justify-center text-slate-500 hover:text-rose-700 hover:bg-rose-50 rounded-b cursor-pointer text-[8px] leading-none" title="Diminuir R$ 0,50">
+                  <i class="fa-solid fa-chevron-down"></i>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="w-14 shrink-0">
@@ -1630,6 +1640,15 @@
       if (!inp) return;
       const num = parseMoedaBR(inp.value);
       inp.value = num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function ajustarValorUnitarioRapido(delta) {
+      const inp = document.getElementById('rapValorTon');
+      if (!inp) return;
+      const atual = parseMoedaBR(inp.value);
+      const novo = Math.max(0, atual + delta);
+      inp.value = novo.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      atualizarPreviaRapida();
     }
 
     function aoMudarUnidadeRapida() {
