@@ -421,6 +421,9 @@
             <button id="btnExcluirSelecionados" onclick="excluirSelecionados()" class="hidden text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
               <i class="fa-solid fa-trash-can"></i> Excluir Selecionados
             </button>
+            <button onclick="salvarSelecionadosNoHistorico()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm" title="Salva os lançamentos (ou apenas os marcados) no Histórico sem apagar da tela de hoje">
+              <i class="fa-solid fa-floppy-disk"></i> Salvar no Histórico
+            </button>
             <button onclick="exportarExcel()" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
               <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
             </button>
@@ -901,6 +904,45 @@
       const b = document.getElementById('badgeNavHistorico');
       if (b) b.textContent = historico.length;
     }
+    function sincronizarItemNoHistorico(item) {
+      if (!item || item.id === undefined) return;
+      const copia = {
+        ...item,
+        dataRegistro: item.dataRegistro || obterDataHojeISO()
+      };
+      const idx = historico.findIndex(h => h.id === item.id);
+      if (idx >= 0) {
+        historico[idx] = copia;
+      } else {
+        historico.unshift(copia);
+      }
+      salvarHistorico();
+    }
+
+    function salvarSelecionadosNoHistorico() {
+      const baseFiltrados = obterFiltrados();
+      const lista = selecionados.size > 0 ? baseFiltrados.filter(i => selecionados.has(i.id)) : baseFiltrados;
+      if (!lista.length) return alert('Não há lançamentos para salvar no Histórico.');
+      let novos = 0;
+      let atualizados = 0;
+      lista.forEach(item => {
+        const copia = {
+          ...item,
+          dataRegistro: item.dataRegistro || obterDataHojeISO()
+        };
+        const idx = historico.findIndex(h => h.id === item.id);
+        if (idx >= 0) {
+          historico[idx] = copia;
+          atualizados++;
+        } else {
+          historico.unshift(copia);
+          novos++;
+        }
+      });
+      salvarHistorico();
+      alert(`Pronto! ${novos} novo(s) salvo(s) e ${atualizados} atualizado(s) no Histórico.\n\nEles continuam visíveis aqui na tela de hoje.`);
+    }
+
 
     function verificarViradaDeDia() {
       const hoje = obterDataHojeISO();
@@ -1004,38 +1046,83 @@
         return;
       }
 
-      tbody.innerHTML = filtrados.map((i, idx) => {
-        const isTon = !i.unidade || i.unidade === 'Toneladas';
-        const unLabel = i.unidade || 'Toneladas';
-        const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
-        const pes = Math.max(1, i.pessoas || 1);
-        const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
-        const qtdProRata = (qtdBase / pes) * pagar;
-        const valorLinha = qtdProRata * (i.valorTon || 0);
-        const qtdTxt = isTon
-          ? `${qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ton`
-          : `${qtdProRata.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unLabel}`;
-        const marcadoHist = selecionadosHist.has(i.id);
-        return `<tr class="hover:bg-slate-50 transition ${marcadoHist ? 'bg-amber-50/40' : ''}">
-          <td class="py-2 px-2 text-center">
-            <input type="checkbox" ${marcadoHist ? 'checked' : ''} onchange="toggleSelecionarItemHist(${i.id}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500" />
-          </td>
-          <td class="py-2 px-2 text-center font-semibold text-slate-700 whitespace-nowrap">${formatarDataBR(i.dataRegistro)}</td>
-          <td class="py-2 px-2 text-center font-bold text-slate-800">${i.loja}</td>
-          <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${i.tipo}</span></td>
-          <td class="py-2 px-2 text-center font-mono text-slate-700">${i.nfe}</td>
-          <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[160px]">${i.fornecedor || '-'}</td>
-          <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[140px]">${i.tipoProduto || '-'}</td>
-          <td class="py-2 px-2 text-center font-semibold">${qtdTxt}</td>
-          <td class="py-2 px-2 text-center text-slate-600">${formatBRL(i.valorTon)}</td>
-          <td class="py-2 px-2 text-center bg-sky-50/40 font-extrabold text-sky-800">${formatBRL(valorLinha)}</td>
-          <td class="py-2 px-2 text-center">
-            <button onclick="removerItemHistorico(${i.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Excluir do histórico">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
+      // Agrupa por Rec. (Rec. 01, Rec. 02, ... Rec. 08)
+      const gruposRec = new Map();
+      filtrados.forEach(item => {
+        const chaveRec = item.loja || 'Sem Rec.';
+        if (!gruposRec.has(chaveRec)) gruposRec.set(chaveRec, []);
+        gruposRec.get(chaveRec).push(item);
+      });
+
+      // Ordena as chaves: Rec. 01, Rec. 02, ...
+      const chavesOrdenadas = Array.from(gruposRec.keys()).sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
+
+      let html = '';
+      chavesOrdenadas.forEach(recNome => {
+        const itensRec = gruposRec.get(recNome);
+        // Dentro de cada Rec., ordena pela data de lançamento (mais recente primeiro)
+        itensRec.sort((a, b) => String(b.dataRegistro || '').localeCompare(String(a.dataRegistro || '')));
+
+        let subtotalRec = 0;
+        itensRec.forEach(i => {
+          const isTon = !i.unidade || i.unidade === 'Toneladas';
+          const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+          const pes = Math.max(1, i.pessoas || 1);
+          const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+          subtotalRec += ((qtdBase / pes) * pagar) * (i.valorTon || 0);
+        });
+
+        // Cabeçalho visual do grupo Rec.
+        html += `<tr class="bg-slate-100/90 border-t-2 border-slate-300">
+          <td colspan="11" class="py-2 px-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-md bg-slate-900 text-white font-extrabold text-[11px] tracking-wide">${recNome}</span>
+                <span class="text-[11px] font-semibold text-slate-600">${itensRec.length} lançamento(s)</span>
+              </div>
+              <div class="text-[11px] font-bold text-sky-900 bg-sky-100/80 border border-sky-200 px-2.5 py-0.5 rounded-md">
+                Subtotal ${recNome}: ${formatBRL(subtotalRec)}
+              </div>
+            </div>
           </td>
         </tr>`;
-      }).join('');
+
+        // Linhas do grupo Rec.
+        html += itensRec.map(i => {
+          const isTon = !i.unidade || i.unidade === 'Toneladas';
+          const unLabel = i.unidade || 'Toneladas';
+          const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+          const pes = Math.max(1, i.pessoas || 1);
+          const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+          const qtdProRata = (qtdBase / pes) * pagar;
+          const valorLinha = qtdProRata * (i.valorTon || 0);
+          const qtdTxt = isTon
+            ? `${qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ton`
+            : `${qtdProRata.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unLabel}`;
+          const marcadoHist = selecionadosHist.has(i.id);
+          return `<tr class="hover:bg-slate-50 transition ${marcadoHist ? 'bg-amber-50/40' : ''}">
+            <td class="py-2 px-2 text-center">
+              <input type="checkbox" ${marcadoHist ? 'checked' : ''} onchange="toggleSelecionarItemHist(${i.id}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500" />
+            </td>
+            <td class="py-2 px-2 text-center font-semibold text-slate-700 whitespace-nowrap">${formatarDataBR(i.dataRegistro)}</td>
+            <td class="py-2 px-2 text-center font-bold text-slate-800">${i.loja}</td>
+            <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${i.tipo}</span></td>
+            <td class="py-2 px-2 text-center font-mono text-slate-700">${i.nfe}</td>
+            <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[160px]">${i.fornecedor || '-'}</td>
+            <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[140px]">${i.tipoProduto || '-'}</td>
+            <td class="py-2 px-2 text-center font-semibold">${qtdTxt}</td>
+            <td class="py-2 px-2 text-center text-slate-600">${formatBRL(i.valorTon)}</td>
+            <td class="py-2 px-2 text-center bg-sky-50/40 font-extrabold text-sky-800">${formatBRL(valorLinha)}</td>
+            <td class="py-2 px-2 text-center">
+              <button onclick="removerItemHistorico(${i.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Excluir do histórico">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`;
+        }).join('');
+      });
+
+      tbody.innerHTML = html;
       atualizarEstadoSelecaoHist(filtrados);
     }
 
@@ -1381,6 +1468,7 @@
           item.pessoasPagar = pes;
         }
         salvar();
+        sincronizarItemNoHistorico(item);
         atualizarTudo();
       }
     }
@@ -1392,6 +1480,7 @@
         const pagar = parseInt(val, 10);
         item.pessoasPagar = isNaN(pagar) ? pes : Math.max(0, Math.min(pes, pagar));
         salvar();
+        sincronizarItemNoHistorico(item);
         atualizarTudo();
       }
     }
@@ -1749,6 +1838,7 @@
       item.transfEnviada = !!document.getElementById('editChkTransfEnviada').checked;
 
       salvar();
+      sincronizarItemNoHistorico(item);
       fecharModalEditar();
       atualizarTudo();
     }
@@ -1893,10 +1983,16 @@
 
       const agora = Date.now();
       if (tipoSelecionado === 'Carrego e Descarrego') {
-        lancamentos.unshift({ ...baseDados, id: agora + 1, tipo: 'Descarrego' });
-        lancamentos.unshift({ ...baseDados, id: agora, tipo: 'Carrego' });
+        const itDesc = { ...baseDados, id: agora + 1, tipo: 'Descarrego' };
+        const itCarr = { ...baseDados, id: agora, tipo: 'Carrego' };
+        lancamentos.unshift(itDesc);
+        lancamentos.unshift(itCarr);
+        sincronizarItemNoHistorico(itDesc);
+        sincronizarItemNoHistorico(itCarr);
       } else {
-        lancamentos.unshift({ ...baseDados, id: agora, tipo: tipoSelecionado });
+        const itUnico = { ...baseDados, id: agora, tipo: tipoSelecionado };
+        lancamentos.unshift(itUnico);
+        sincronizarItemNoHistorico(itUnico);
       }
 
       salvar();
