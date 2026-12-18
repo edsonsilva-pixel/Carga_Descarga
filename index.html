@@ -540,6 +540,7 @@
           <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
             <div class="flex flex-wrap items-center gap-3">
               <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold" id="histBadgeQtd">0 registros</span>
+              <span id="histBadgeSelecionados" class="hidden px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 font-bold">0 selecionado(s)</span>
               <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">Total a Pagar: <span id="histTotalValor">R$ 0,00</span></span>
             </div>
             <span class="text-[11px] text-slate-400">Dica: use o botão <b>Backup</b> no menu lateral para salvar uma cópia de segurança em arquivo.</span>
@@ -552,6 +553,9 @@
             <table class="w-full border-collapse text-xs tabular-nums">
               <thead class="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider sticky top-0 z-10 border-b border-slate-200">
                 <tr>
+                  <th class="py-2.5 px-2 text-center w-9">
+                    <input type="checkbox" id="chkMarcarTodosHist" onchange="toggleMarcarTodosHist(this.checked)" title="Marcar / Desmarcar todos do Histórico" class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500" />
+                  </th>
                   <th class="py-2.5 px-2 text-center">Data</th>
                   <th class="py-2.5 px-2 text-center">Rec.</th>
                   <th class="py-2.5 px-2 text-center">Tipo</th>
@@ -943,7 +947,8 @@
       if (bTot) bTot.textContent = formatBRL(somaTotal);
 
       if (filtrados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="10" class="py-12 text-center text-slate-400">Nenhum lançamento encontrado no Histórico para este filtro.</td></tr>';
+        atualizarEstadoSelecaoHist([]);
+        tbody.innerHTML = '<tr><td colspan="11" class="py-12 text-center text-slate-400">Nenhum lançamento encontrado no Histórico para este filtro.</td></tr>';
         return;
       }
 
@@ -958,7 +963,11 @@
         const qtdTxt = isTon
           ? `${qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ton`
           : `${qtdProRata.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unLabel}`;
-        return `<tr class="hover:bg-slate-50 transition">
+        const marcadoHist = selecionadosHist.has(i.id);
+        return `<tr class="hover:bg-slate-50 transition ${marcadoHist ? 'bg-amber-50/40' : ''}">
+          <td class="py-2 px-2 text-center">
+            <input type="checkbox" ${marcadoHist ? 'checked' : ''} onchange="toggleSelecionarItemHist(${i.id}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-amber-600 focus:ring-amber-500 cursor-pointer accent-amber-500" />
+          </td>
           <td class="py-2 px-2 text-center font-semibold text-slate-700 whitespace-nowrap">${formatarDataBR(i.dataRegistro)}</td>
           <td class="py-2 px-2 text-center font-bold text-slate-800">${i.loja}</td>
           <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${i.tipo}</span></td>
@@ -975,11 +984,50 @@
           </td>
         </tr>`;
       }).join('');
+      atualizarEstadoSelecaoHist(filtrados);
+    }
+
+    function toggleMarcarTodosHist(checked) {
+      const filtrados = obterHistoricoFiltrado();
+      filtrados.forEach(i => {
+        if (checked) selecionadosHist.add(i.id);
+        else selecionadosHist.delete(i.id);
+      });
+      renderizarHistorico();
+    }
+
+    function toggleSelecionarItemHist(id, checked) {
+      if (checked) selecionadosHist.add(id);
+      else selecionadosHist.delete(id);
+      renderizarHistorico();
+    }
+
+    function atualizarEstadoSelecaoHist(filtrados) {
+      const idsExistentes = new Set(historico.map(x => x.id));
+      for (const id of Array.from(selecionadosHist)) {
+        if (!idsExistentes.has(id)) selecionadosHist.delete(id);
+      }
+      const chkTodos = document.getElementById('chkMarcarTodosHist');
+      if (chkTodos) {
+        const qtdMarcadosFiltrados = filtrados.filter(i => selecionadosHist.has(i.id)).length;
+        chkTodos.checked = filtrados.length > 0 && qtdMarcadosFiltrados === filtrados.length;
+        chkTodos.indeterminate = qtdMarcadosFiltrados > 0 && qtdMarcadosFiltrados < filtrados.length;
+      }
+      const badge = document.getElementById('histBadgeSelecionados');
+      if (badge) {
+        if (selecionadosHist.size > 0) {
+          badge.textContent = `${selecionadosHist.size} selecionado(s)`;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
     }
 
     function removerItemHistorico(id) {
       if (!confirm('Deseja excluir este registro do Histórico?')) return;
       historico = historico.filter(x => x.id !== id);
+      selecionadosHist.delete(id);
       salvarHistorico();
       renderizarHistorico();
     }
@@ -988,13 +1036,15 @@
       if (!historico.length) return;
       if (!confirm(`Tem certeza que deseja apagar TODOS os ${historico.length} registros do Histórico?`)) return;
       historico = [];
+      selecionadosHist.clear();
       salvarHistorico();
       renderizarHistorico();
     }
 
     function gerarPDFHistorico() {
-      const todos = obterHistoricoFiltrado();
-      if (!todos.length) return alert('Nenhum registro no histórico para gerar o PDF.');
+      const baseFiltrados = obterHistoricoFiltrado();
+      const todos = selecionadosHist.size > 0 ? baseFiltrados.filter(i => selecionadosHist.has(i.id)) : baseFiltrados;
+      if (!todos.length) return alert('Nenhum registro no histórico selecionado ou filtrado para gerar o PDF.');
       const carregos = todos.filter(i => i.tipo === 'Carrego');
       const descarregos = todos.filter(i => i.tipo === 'Descarrego');
       const outros = todos.filter(i => i.tipo !== 'Carrego' && i.tipo !== 'Descarrego');
@@ -1005,7 +1055,9 @@
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-      const dataStr = formatarDataBR(obterDataHojeISO()).replace(/\//g, '-');
+      const dataBase = (todos.find(i => i.dataRegistro)?.dataRegistro) || obterDataHojeISO();
+      const pData = String(dataBase).split('-');
+      const dataStr = pData.length === 3 ? `${pData[2]}-${pData[1]}-${pData[0]}` : formatarDataBR(obterDataHojeISO()).replace(/\//g, '-');
       grupos.forEach((g, idx) => {
         if (idx > 0) doc.addPage();
         desenharPaginaRecibo(doc, g.itens, dataStr, g.tipoLabel);
@@ -1067,6 +1119,7 @@
     let lancamentos = [];
     let lojaAtiva = '';
     let selecionados = new Set();
+    let selecionadosHist = new Set();
 
     function salvar() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
@@ -1804,7 +1857,7 @@
       const boxX = 122;
       const boxY = bannerY + 12.2;
       const boxW = 74;
-      const temOutroNoPdf = (!!document.getElementById('chkOutroPdf')?.checked && (document.getElementById('txtOutroPdf')?.value.trim() || '')) || filtrados.some(i => i.outroPdfAtivo && i.outroPdfTexto);
+      const temOutroNoPdf = filtrados.some(i => i.outroPdfAtivo && i.outroPdfTexto);
       const boxH = temOutroNoPdf ? 31.5 : 26.5;
       doc.setDrawColor(0, 0, 0);
       doc.setLineWidth(0.5);
@@ -1830,21 +1883,19 @@
         doc.text(texto, cx + 4.8, cy);
       };
 
-      const temCompraCif = !!document.getElementById('chkCompraCif')?.checked || filtrados.some(i => i.compraCif);
-      const temCompraFob = !!document.getElementById('chkCompraFob')?.checked || filtrados.some(i => i.compraFob);
-      const temVendaCif = !!document.getElementById('chkVendaCif')?.checked || filtrados.some(i => i.vendaCif);
-      const temTransfRecebida = !!document.getElementById('chkTransfRecebida')?.checked || filtrados.some(i => i.transfRecebida);
-      const temTransfEnviada = !!document.getElementById('chkTransfEnviada')?.checked || filtrados.some(i => i.transfEnviada);
+      const temCompraCif = filtrados.some(i => i.compraCif);
+      const temCompraFob = filtrados.some(i => i.compraFob);
+      const temVendaCif = filtrados.some(i => i.vendaCif);
+      const temTransfRecebida = filtrados.some(i => i.transfRecebida);
+      const temTransfEnviada = filtrados.some(i => i.transfEnviada);
 
       // Coluna esquerda da caixa
       drawOpcao(boxX + 3, boxY + 10.5, 'Compra CIF', temCompraCif);
       drawOpcao(boxX + 3, boxY + 16.5, 'Compra FOB', temCompraFob);
       drawOpcao(boxX + 3, boxY + 22.5, 'Venda CIF', temVendaCif);
 
-      const outroAtivo = !!document.getElementById('chkOutroPdf')?.checked || filtrados.some(i => i.outroPdfAtivo);
-      const outroTextoLive = document.getElementById('txtOutroPdf')?.value.trim() || '';
-      const outroTextoItem = (filtrados.find(i => i.outroPdfTexto) || {}).outroPdfTexto || '';
-      const outroTextoFinal = outroTextoLive || outroTextoItem;
+      const outroAtivo = filtrados.some(i => i.outroPdfAtivo);
+      const outroTextoFinal = (filtrados.find(i => i.outroPdfTexto) || {}).outroPdfTexto || '';
 
       // Coluna direita da caixa
       drawOpcao(boxX + 35, boxY + 10.5, 'Transferência Recebida', temTransfRecebida);
