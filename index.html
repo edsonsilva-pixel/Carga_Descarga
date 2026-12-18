@@ -1045,13 +1045,7 @@
       const baseFiltrados = obterHistoricoFiltrado();
       const todos = selecionadosHist.size > 0 ? baseFiltrados.filter(i => selecionadosHist.has(i.id)) : baseFiltrados;
       if (!todos.length) return alert('Nenhum registro no histórico selecionado ou filtrado para gerar o PDF.');
-      const carregos = todos.filter(i => i.tipo === 'Carrego');
-      const descarregos = todos.filter(i => i.tipo === 'Descarrego');
-      const outros = todos.filter(i => i.tipo !== 'Carrego' && i.tipo !== 'Descarrego');
-      const grupos = [];
-      if (carregos.length > 0) grupos.push({ itens: carregos, tipoLabel: 'Carrego' });
-      if (descarregos.length > 0) grupos.push({ itens: descarregos, tipoLabel: 'Descarrego' });
-      if (outros.length > 0) grupos.push({ itens: outros, tipoLabel: 'Outros' });
+      const grupos = agruparPorTipoEFornecedor(todos);
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -1765,19 +1759,41 @@
       atualizarTudo();
     }
 
+    function agruparPorTipoEFornecedor(todos) {
+      const fornPadrao = document.getElementById('recFornecedor')?.value.trim() || '10002891 T.Fertil Gba';
+      const ordemTipos = ['Carrego', 'Descarrego', 'Outros'];
+      const grupos = [];
+
+      ordemTipos.forEach(tipoGrupo => {
+        const itensDoTipo = todos.filter(i => {
+          if (tipoGrupo === 'Carrego') return i.tipo === 'Carrego';
+          if (tipoGrupo === 'Descarrego') return i.tipo === 'Descarrego';
+          return i.tipo !== 'Carrego' && i.tipo !== 'Descarrego';
+        });
+        if (!itensDoTipo.length) return;
+
+        // Agrupa pelo Cód. Fornecedor (sem misturar fornecedores no mesmo recibo)
+        const mapaForn = new Map();
+        itensDoTipo.forEach(item => {
+          const chaveForn = (item.fornecedor || fornPadrao).trim();
+          if (!mapaForn.has(chaveForn)) mapaForn.set(chaveForn, []);
+          mapaForn.get(chaveForn).push(item);
+        });
+
+        mapaForn.forEach((itensForn, nomeForn) => {
+          grupos.push({ itens: itensForn, tipoLabel: tipoGrupo, fornecedor: nomeForn });
+        });
+      });
+
+      return grupos;
+    }
+
     function gerarPDF() {
       const baseFiltrados = obterFiltrados();
       const todos = selecionados.size > 0 ? baseFiltrados.filter(i => selecionados.has(i.id)) : baseFiltrados;
       if (!todos.length) return alert('Nenhum lançamento selecionado para gerar o recibo em PDF.');
 
-      const carregos = todos.filter(i => i.tipo === 'Carrego');
-      const descarregos = todos.filter(i => i.tipo === 'Descarrego');
-      const outros = todos.filter(i => i.tipo !== 'Carrego' && i.tipo !== 'Descarrego');
-
-      const grupos = [];
-      if (carregos.length > 0) grupos.push({ itens: carregos, tipoLabel: 'Carrego' });
-      if (descarregos.length > 0) grupos.push({ itens: descarregos, tipoLabel: 'Descarrego' });
-      if (outros.length > 0) grupos.push({ itens: outros, tipoLabel: 'Outros' });
+      const grupos = agruparPorTipoEFornecedor(todos);
 
       const { jsPDF } = window.jspdf;
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
@@ -1791,7 +1807,8 @@
         desenharPaginaRecibo(doc, grupo.itens, dataStr, grupo.tipoLabel);
       });
 
-      const sufixo = grupos.length === 1 ? `_${grupos[0].tipoLabel}` : '_Carrego_e_Descarrego';
+      const tiposUnicos = [...new Set(grupos.map(g => g.tipoLabel))];
+      const sufixo = tiposUnicos.length === 1 ? `_${tiposUnicos[0]}` : '_Carrego_e_Descarrego';
       doc.save(`Recibo_Cabiceiro_TerraFertil${sufixo}_${dataStr}.pdf`);
     }
 
