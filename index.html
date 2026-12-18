@@ -333,11 +333,16 @@
               <i class="fa-solid fa-plus"></i>
             </button>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2">
             <label for="rapTipoProduto" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
               <i class="fa-solid fa-box text-emerald-600 mr-1"></i> Tipo de Produto:
             </label>
-            <input type="text" id="rapTipoProduto" placeholder="Ex: Adubo, Fertilizantes, Defensivos..." class="w-52 sm:w-64 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 font-semibold text-slate-800 outline-none" />
+            <select id="rapTipoProduto" class="w-48 sm:w-56 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 font-semibold text-slate-800 outline-none cursor-pointer">
+              <!-- Preenchido via JS com produtos salvos -->
+            </select>
+            <button type="button" onclick="abrirModalProdutos()" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[11px] cursor-pointer flex items-center gap-1" title="Cadastrar novo tipo de produto">
+              <i class="fa-solid fa-plus"></i>
+            </button>
           </div>
           <div class="flex items-center gap-2">
             <label for="rapData" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
@@ -654,6 +659,37 @@
   </div>
 
 
+
+  <!-- Modal Gerenciar Tipos de Produto -->
+  <div id="modalProdutos" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Cadastro de Tipos de Produto</h3>
+          <p class="text-xs text-slate-400">Salve uma vez e selecione pelas setinhas no Lançamento Rápido</p>
+        </div>
+        <button onclick="fecharModalProdutos()" class="text-slate-400 hover:text-white text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-6 space-y-4 text-xs">
+        <form onsubmit="adicionarProduto(event)" class="flex gap-2">
+          <input type="text" id="novoProdutoInput" required placeholder="Ex: Adubos / Defensivos" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer whitespace-nowrap">
+            <i class="fa-solid fa-plus mr-1"></i> Salvar
+          </button>
+        </form>
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Produtos Salvos</div>
+          <ul id="listaProdutosSalvos" class="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50">
+            <!-- Gerado via JS -->
+          </ul>
+        </div>
+        <div class="pt-3 flex justify-end border-t border-slate-100">
+          <button type="button" onclick="fecharModalProdutos()" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold cursor-pointer">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Editar Lançamento -->
   <div id="modalEditar" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
@@ -742,7 +778,9 @@
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Tipo de Produto</label>
-            <input type="text" id="editTipoProduto" placeholder="Ex: Adubos, Defensivos, Fita..." class="w-full px-3 py-2 rounded-lg border border-slate-300 placeholder:text-slate-400" />
+            <select id="editTipoProduto" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold outline-none focus:border-emerald-500 cursor-pointer">
+              <!-- Preenchido via JS com produtos salvos -->
+            </select>
           </div>
         </div>
         <div>
@@ -837,7 +875,9 @@
     const HISTORICO_KEY = 'terrafertil_historico_v1';
     const DATA_ATUAL_KEY = 'terrafertil_data_ativa_v1';
     const FORNECEDORES_KEY = 'terrafertil_fornecedores_v1';
+    const PRODUTOS_KEY = 'terrafertil_produtos_v1';
     let fornecedoresSalvos = [];
+    let produtosSalvos = [];
     let historico = [];
     let abaAtiva = 'hoje';
 
@@ -1504,6 +1544,91 @@
       renderizarFornecedores();
     }
 
+    function carregarProdutos() {
+      const salvo = localStorage.getItem(PRODUTOS_KEY);
+      if (salvo) {
+        try { produtosSalvos = JSON.parse(salvo); } catch { produtosSalvos = []; }
+      }
+      if (!Array.isArray(produtosSalvos)) {
+        produtosSalvos = [];
+      }
+      renderizarProdutos();
+    }
+
+    function salvarProdutosStorage() {
+      localStorage.setItem(PRODUTOS_KEY, JSON.stringify(produtosSalvos));
+    }
+
+    function renderizarProdutos() {
+      const opcoesHtml = '<option value="">Selecione...</option>' + produtosSalvos.map(p =>
+        `<option value="${p.replace(/"/g, '&quot;')}">${p}</option>`
+      ).join('');
+
+      const sel = document.getElementById('rapTipoProduto');
+      if (sel) {
+        const atual = sel.value;
+        sel.innerHTML = opcoesHtml;
+        if (atual && produtosSalvos.includes(atual)) sel.value = atual;
+      }
+      const selEdit = document.getElementById('editTipoProduto');
+      if (selEdit) {
+        const atualEdit = selEdit.value;
+        selEdit.innerHTML = opcoesHtml;
+        if (atualEdit && produtosSalvos.includes(atualEdit)) selEdit.value = atualEdit;
+      }
+      const ul = document.getElementById('listaProdutosSalvos');
+      if (ul) {
+        if (produtosSalvos.length === 0) {
+          ul.innerHTML = '<li class="px-3 py-4 text-center text-slate-400">Nenhum produto cadastrado ainda.</li>';
+        } else {
+          ul.innerHTML = produtosSalvos.map((p, idx) => `
+            <li class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-white">
+              <span class="font-semibold text-slate-800 truncate">${p}</span>
+              <button type="button" onclick="removerProduto(${idx})" class="text-slate-400 hover:text-rose-600 cursor-pointer shrink-0" title="Remover">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </li>
+          `).join('');
+        }
+      }
+    }
+
+    function abrirModalProdutos() {
+      renderizarProdutos();
+      const m = document.getElementById('modalProdutos');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('novoProdutoInput')?.focus(), 50);
+    }
+
+    function fecharModalProdutos() {
+      const m = document.getElementById('modalProdutos');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function adicionarProduto(e) {
+      e.preventDefault();
+      const inp = document.getElementById('novoProdutoInput');
+      const nome = (inp.value || '').trim();
+      if (!nome) return;
+      if (!produtosSalvos.includes(nome)) {
+        produtosSalvos.push(nome);
+        salvarProdutosStorage();
+      }
+      renderizarProdutos();
+      const sel = document.getElementById('rapTipoProduto');
+      if (sel) sel.value = nome;
+      inp.value = '';
+      inp.focus();
+    }
+
+    function removerProduto(idx) {
+      produtosSalvos.splice(idx, 1);
+      salvarProdutosStorage();
+      renderizarProdutos();
+    }
+
     function abrirModalCabaceiro() {
       const m = document.getElementById('modalCabaceiro');
       m.classList.remove('hidden');
@@ -1563,8 +1688,17 @@
         `<option value="${f.replace(/"/g, '&quot;')}">${f}</option>`
       ).join('');
       selEditForn.value = fornItem || (listaOpcoes[0] || '');
+      const selEditProd = document.getElementById('editTipoProduto');
       const prodSalvo = (item.tipoProduto || '').trim();
-      document.getElementById('editTipoProduto').value = (prodSalvo === 'Adubos / Defensivos') ? '' : prodSalvo;
+      const prodItem = (prodSalvo === 'Adubos / Defensivos') ? '' : prodSalvo;
+      const listaProds = [...produtosSalvos];
+      if (prodItem && !listaProds.includes(prodItem)) {
+        listaProds.unshift(prodItem);
+      }
+      selEditProd.innerHTML = '<option value="">Selecione...</option>' + listaProds.map(p =>
+        `<option value="${p.replace(/"/g, '&quot;')}">${p}</option>`
+      ).join('');
+      selEditProd.value = prodItem;
       document.getElementById('editChkCompraCif').checked = !!item.compraCif;
       document.getElementById('editChkCompraFob').checked = !!item.compraFob;
       document.getElementById('editChkVendaCif').checked = !!item.vendaCif;
@@ -2155,6 +2289,7 @@
       verificarViradaDeDia();
       salvarHistorico();
       carregarFornecedores();
+      carregarProdutos();
       atualizarTudo();
     };
   </script>
