@@ -1,0 +1,2055 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Terra Fértil • Controle de Carga e Descarga</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap');
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+      font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .ent-panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .table-container::-webkit-scrollbar { width: 6px; height: 6px; }
+    .table-container::-webkit-scrollbar-track { background: #f8fafc; }
+    .table-container::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .nav-item-active {
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.16) 0%, rgba(16, 185, 129, 0.03) 100%);
+      border-left: 3px solid #10b981;
+      color: #ffffff;
+    }
+    input.no-spin::-webkit-outer-spin-button,
+    input.no-spin::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input.no-spin {
+      -moz-appearance: textfield;
+    }
+    body.dark-mode { background-color: #0b1120 !important; color: #f1f5f9 !important; }
+    body.dark-mode .ent-panel, body.dark-mode .bg-white { background-color: #111827 !important; color: #f1f5f9 !important; border-color: #1f2937 !important; }
+    body.dark-mode .bg-slate-50, body.dark-mode .bg-slate-100 { background-color: #0f172a !important; color: #e2e8f0 !important; border-color: #1e293b !important; }
+    body.dark-mode input, body.dark-mode select, body.dark-mode textarea { background-color: #1e293b !important; color: #f8fafc !important; border-color: #334155 !important; }
+    body.dark-mode .text-slate-900, body.dark-mode .text-slate-800, body.dark-mode .text-slate-700 { color: #f1f5f9 !important; }
+    body.dark-mode .text-slate-500, body.dark-mode .text-slate-400 { color: #94a3b8 !important; }
+  </style>
+</head>
+<body class="min-h-screen flex bg-slate-50 text-slate-900">
+
+  <!-- Menu Lateral Corporativo -->
+  <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-[#0b1120] text-slate-300 border-r border-slate-800/80 z-40">
+    <div class="h-16 px-5 flex items-center gap-3 border-b border-slate-800/80">
+      <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white font-extrabold text-sm shadow-md">
+        TF
+      </div>
+      <div class="min-w-0">
+        <div class="text-sm font-extrabold text-white tracking-tight truncate">TERRA FÉRTIL</div>
+        <div class="text-[10px] font-semibold uppercase tracking-widest text-emerald-400">Carga &amp; Descarga</div>
+      </div>
+    </div>
+
+    <nav class="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto text-xs font-medium">
+      <div class="px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Operações</div>
+
+      <button id="navBtnHoje" onclick="alternarAba('hoje')" class="nav-item-active w-full flex items-center gap-3 px-3 py-2.5 rounded-r-lg transition cursor-pointer">
+        <i class="fa-solid fa-truck-ramp-box w-4 text-center text-emerald-400"></i>
+        <span>Lançamentos do Dia</span>
+      </button>
+
+      <button id="navBtnHistorico" onclick="alternarAba('historico')" class="w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/70 transition cursor-pointer">
+        <span class="flex items-center gap-3">
+          <i class="fa-solid fa-box-archive w-4 text-center text-amber-400"></i>
+          <span>Histórico / Arquivo</span>
+        </span>
+        <span id="badgeNavHistorico" class="text-[10px] font-bold bg-slate-800 text-amber-300 px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+      </button>
+
+      <button onclick="abrirModalNovo()" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800/70 transition cursor-pointer">
+        <i class="fa-solid fa-circle-plus w-4 text-center text-emerald-400"></i>
+        <span>Novo Lançamento</span>
+      </button>
+
+      <div class="pt-5 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Parâmetros Padrão</div>
+
+      <div class="mx-2 p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-3">
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">Valor / Tonelada</span>
+            <span class="text-emerald-400 font-bold">R$</span>
+          </div>
+          <input type="number" id="paramValorTon" value="19" min="0" step="0.5" onchange="atualizarTudo()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-center font-bold text-white text-xs outline-none" />
+        </div>
+        <div>
+          <div class="flex justify-between text-[11px] mb-1">
+            <span class="text-slate-400">Pessoas (Padrão)</span>
+            <span class="text-sky-400 font-bold">Qtd.</span>
+          </div>
+          <input type="number" id="paramPessoas" value="1" min="1" step="1" onchange="aplicarPessoasPadrao()"
+            class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-center font-bold text-white text-xs outline-none" />
+        </div>
+      </div>
+
+      <div class="pt-5 px-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">Sistema &amp; Segurança</div>
+      <div class="px-2 grid grid-cols-2 gap-1.5">
+        <button onclick="exportarBackup()" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition cursor-pointer">
+          <i class="fa-solid fa-floppy-disk text-emerald-400"></i> Backup
+        </button>
+        <button onclick="document.getElementById('inputRestaurar').click()" class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 hover:text-white text-[11px] font-semibold transition cursor-pointer">
+          <i class="fa-solid fa-cloud-arrow-up text-amber-400"></i> Restaurar
+        </button>
+        <input type="file" id="inputRestaurar" accept=".json" class="hidden" onchange="restaurarBackup(event)">
+      </div>
+    </nav>
+
+    <div class="p-4 border-t border-slate-800/80 bg-slate-950/50">
+      <div class="flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <div class="text-[11px]">
+          <div class="font-bold text-slate-200">Unidade Guaraciaba Loja 4</div>
+          <div class="text-slate-500 text-[10px]">Controle Automatizado</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Área Principal -->
+  <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+
+    <!-- Cabeçalho Superior Branco -->
+    <header class="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-3 sticky top-0 z-30">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="lg:hidden w-8 h-8 rounded-lg bg-emerald-600 text-white font-extrabold flex items-center justify-center text-xs shrink-0">TF</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 text-[11px] text-slate-400 font-medium">
+            <span>Logística</span>
+            <i class="fa-solid fa-chevron-right text-[8px]"></i>
+            <span>Carga &amp; Descarga</span>
+            <i class="fa-solid fa-chevron-right text-[8px]"></i>
+            <span class="text-emerald-700 font-semibold">Unidade Guaraciaba Loja 4</span>
+          </div>
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">Painel de Fechamento &amp; Rateio por Recibo</h1>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
+        <button onclick="abrirModalNovo()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <i class="fa-solid fa-plus"></i>
+          <span>Novo Lançamento</span>
+        </button>
+
+        <button onclick="abrirModalCabaceiro()" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="Editar dados do cabeceiro para o recibo PDF">
+          <i class="fa-solid fa-id-card text-emerald-600"></i>
+          <span>Cabeceiro</span>
+        </button>
+
+        <button onclick="abrirModalFornecedores()" class="bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer" title="Cadastrar e gerenciar fornecedores salvos">
+          <i class="fa-solid fa-truck-field text-emerald-600"></i>
+          <span>Fornecedores</span>
+        </button>
+
+        <button onclick="gerarPDF()" class="bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <i class="fa-solid fa-file-pdf text-rose-400"></i>
+          <span>Gerar PDF</span>
+        </button>
+
+        <button onclick="copiarWhatsApp()" class="bg-white hover:bg-emerald-50 text-emerald-700 border border-emerald-300 text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 cursor-pointer">
+          <i class="fa-brands fa-whatsapp"></i>
+          <span class="hidden sm:inline">WhatsApp</span>
+        </button>
+
+        <button onclick="toggleModoEscuro()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold px-3 py-2 rounded-lg transition cursor-pointer" title="Alternar tema">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+      </div>
+    </header>
+
+    <main class="max-w-full w-full mx-auto px-3 sm:px-6 py-5 space-y-5 flex-1">
+      <div id="viewHoje" class="space-y-5">
+
+      <!-- 1. Lançamento Rápido Direto na Tela (NFE + Peso em Toneladas) -->
+      <section class="ent-panel rounded-xl p-5 border-l-4 border-l-emerald-600 bg-white">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+              <i class="fa-solid fa-bolt text-emerald-600"></i>
+              Lançamento Rápido — Cálculo de Pagamento
+            </h2>
+            <p class="text-[11px] text-slate-500">Digite o número da NFE e o peso em <b>kg</b>. O painel converte automaticamente para <b>toneladas</b> e calcula quanto pagar para cada pessoa.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="inputPlanilha" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold cursor-pointer flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-file-excel text-emerald-600"></i> Importar Planilha (.xlt/.xls/.xlsx)
+            </label>
+            <input type="file" id="inputPlanilha" accept=".xlt,.xls,.xlsx,.csv" class="hidden" onchange="importarPlanilha(this.files[0]); this.value='';" />
+            <span id="statusImportacao" class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full hidden sm:inline">Pronto</span>
+          </div>
+        </div>
+
+        <form onsubmit="salvarLancamentoRapido(event)" class="flex flex-wrap gap-2 items-end text-xs">
+          <div class="w-24 shrink-0">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Rec.</label>
+            <select id="rapLoja" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none">
+              <option value="Rec. 01">Rec. 01</option>
+              <option value="Rec. 02">Rec. 02</option>
+              <option value="Rec. 03">Rec. 03</option>
+              <option value="Rec. 04" selected>Rec. 04</option>
+              <option value="Rec. 05">Rec. 05</option>
+              <option value="Rec. 06">Rec. 06</option>
+              <option value="Rec. 07">Rec. 07</option>
+              <option value="Rec. 08">Rec. 08</option>
+            </select>
+          </div>
+
+          <div class="flex-1 min-w-[125px]">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Operação</label>
+            <select id="rapTipo" onchange="atualizarPreviaRapida()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none">
+              <option value="Descarrego" selected>Descarrego</option>
+              <option value="Carrego">Carrego</option>
+              <option value="Carrego e Descarrego">Carrego e Descarrego</option>
+              <option value="Movimentação">Movimentação</option>
+            </select>
+          </div>
+
+          <div class="w-24 shrink-0">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Nº NFE</label>
+            <input type="text" id="rapNfe" maxlength="8" placeholder="12345678" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-mono font-bold text-center outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="w-24 shrink-0">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Unidade</label>
+            <select id="rapUnidade" onchange="aoMudarUnidadeRapida()" class="w-full px-2 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none">
+              <option value="Toneladas" selected>kg → Ton</option>
+              <option value="Rolos">Rolos</option>
+              <option value="Sacos">Sacos</option>
+              <option value="Unidades">Unidades</option>
+              <option value="Caixas">Caixas</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+
+          <div id="wrapRapUnidadeOutro" class="w-24 shrink-0 hidden">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Qual?</label>
+            <input type="text" id="rapUnidadeOutro" placeholder="Ex: Fardos" oninput="atualizarPreviaRapida()" class="w-full px-2 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold text-center outline-none" />
+          </div>
+
+          <div class="w-28 shrink-0">
+            <label id="lblRapQtd" class="block font-bold text-emerald-800 text-[10px] uppercase mb-1">Peso (kg) *</label>
+            <input type="number" id="rapPesoKg" min="0.01" step="any" placeholder="12345678" oninput="if(this.value.length>8) this.value=this.value.slice(0,8); atualizarPreviaRapida();" class="no-spin w-full px-2.5 py-2 rounded-lg border-2 border-emerald-500 bg-emerald-50/40 focus:bg-white font-mono font-extrabold text-slate-900 text-center outline-none" />
+          </div>
+
+          <div id="wrapRapTonAuto" class="w-20 shrink-0">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1" title="Conversão automática de kg para toneladas">Ton (Auto)</label>
+            <input type="text" id="rapPesoTonCalc" readonly value="0,000" class="w-full px-2 py-2 rounded-lg border border-slate-200 bg-slate-100 font-bold text-slate-700 text-center outline-none cursor-not-allowed" />
+          </div>
+
+          <div class="w-14 shrink-0">
+            <label id="lblRapValorUnit" class="block font-bold text-slate-600 text-[10px] uppercase mb-1">R$/Ton</label>
+            <input type="text" inputmode="decimal" id="rapValorTon" required value="19,00" oninput="atualizarPreviaRapida()" onblur="formatarValorUnitarioRapido()" class="w-full px-1.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-bold text-center outline-none" />
+          </div>
+
+          <div class="w-14 shrink-0">
+            <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1" title="Total de pessoas que participaram da operação">Pessoas</label>
+            <input type="number" id="rapPessoas" required min="1" step="1" value="1" oninput="aoMudarTotalPessoasRapido()" class="w-full px-1.5 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-bold text-center outline-none" />
+          </div>
+
+          <div class="w-14 shrink-0">
+            <label class="block font-bold text-sky-700 text-[10px] uppercase mb-1" title="Quantas pessoas você vai pagar">A Pagar</label>
+            <input type="number" id="rapPessoasPagar" required min="0" step="1" value="1" oninput="atualizarPreviaRapida()" class="w-full px-1.5 py-2 rounded-lg border border-sky-400 bg-sky-50/60 focus:bg-white font-extrabold text-sky-900 text-center outline-none" />
+          </div>
+
+          <div class="shrink-0">
+            <button type="button" onclick="salvarLancamentoRapido(event)" class="py-2 px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold rounded-lg shadow-sm transition flex items-center justify-center gap-1 cursor-pointer text-xs whitespace-nowrap">
+              <i class="fa-solid fa-plus"></i> Adicionar
+            </button>
+          </div>
+        </form>
+
+        <!-- Caixinhas para marcar no PDF (Tipo de Operação) -->
+        <div class="mt-3 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
+          <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i> Marcar no PDF:
+          </span>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="chkCompraCif" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" />
+            <span>Compra CIF</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="chkCompraFob" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" />
+            <span>Compra FOB</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="chkVendaCif" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" />
+            <span>Venda CIF</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="chkTransfRecebida" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" />
+            <span>Transferência Recebida</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 hover:text-slate-900">
+            <input type="checkbox" id="chkTransfEnviada" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" />
+            <span>Transferência Enviada</span>
+          </label>
+          <div class="inline-flex items-center gap-1.5">
+            <input type="checkbox" id="chkOutroPdf" class="w-4 h-4 rounded border-slate-300 accent-rose-600 cursor-pointer" title="Marcar opção personalizada no PDF" />
+            <input type="text" id="txtOutroPdf" placeholder="Outro (digite...)" oninput="if(this.value.trim()) document.getElementById('chkOutroPdf').checked = true;" class="w-36 px-2 py-1 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-rose-500 outline-none" />
+          </div>
+        </div>
+
+        <!-- Fornecedor (Salvo em lista dropdown) & Tipo de Produto -->
+        <div class="mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <div class="flex items-center gap-2">
+            <label for="rapFornecedor" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <i class="fa-solid fa-truck-field text-emerald-600 mr-1"></i> Cód. Fornecedor:
+            </label>
+            <select id="rapFornecedor" class="w-56 sm:w-64 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 font-semibold text-slate-800 outline-none">
+              <!-- Preenchido via JS com fornecedores salvos -->
+            </select>
+            <button type="button" onclick="abrirModalFornecedores()" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 rounded-lg font-bold text-[11px] cursor-pointer flex items-center gap-1" title="Cadastrar novo fornecedor">
+              <i class="fa-solid fa-plus"></i>
+            </button>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label for="rapTipoProduto" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <i class="fa-solid fa-box text-emerald-600 mr-1"></i> Tipo de Produto:
+            </label>
+            <input type="text" id="rapTipoProduto" placeholder="Ex: Adubo, Fertilizantes, Defensivos..." class="w-52 sm:w-64 px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 font-semibold text-slate-800 outline-none" />
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="rapData" class="text-[10px] font-bold uppercase tracking-wider text-slate-500 whitespace-nowrap">
+              <i class="fa-solid fa-calendar-days text-emerald-600 mr-1"></i> Data:
+            </label>
+            <input type="date" id="rapData" title="Escolha a data da operação (inclusive retroativa)" class="px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-500 font-semibold text-slate-800 outline-none cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Prévia Instantânea do Cálculo -->
+        <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-3 tabular-nums">
+            <span class="text-slate-500"><span id="lblPreviaQtd">Peso em kg:</span> <b id="previaKg" class="text-slate-800">0 kg</b></span>
+            <span class="text-slate-500">Total da Carga: <b id="previaTotal" class="text-slate-800">R$ 0,00</b></span>
+            <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold">
+              Valor por Pessoa: <span id="previaPorPessoa" class="text-sm font-extrabold">R$ 0,00</span>
+            </span>
+            <span class="px-2.5 py-1 rounded-lg bg-sky-50 border border-sky-200 text-sky-900 font-bold">
+              Total a Pagar (<span id="previaQtdPagar">1</span> pess.): <span id="previaTotalPagar" class="text-sm font-extrabold">R$ 0,00</span>
+            </span>
+          </div>
+          <span class="text-[11px] text-slate-400">Fórmula: (Total da Carga &divide; Pessoas) &times; A Pagar</span>
+        </div>
+
+
+      </section>
+
+      <!-- 2. Indicadores Executivos (KPIs) -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="ent-panel p-4 rounded-xl">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-500">Total de Carrego e Descarrego</span>
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          </div>
+          <div id="kpiValorTotal" class="text-2xl font-extrabold text-emerald-700 mt-2 tabular-nums">R$ 0,00</div>
+          <div id="kpiSubNotas" class="text-[11px] text-slate-400 mt-1">0 lançamentos</div>
+        </div>
+
+        <div class="ent-panel p-4 rounded-xl">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-500">Peso Total Movimentado</span>
+            <i class="fa-solid fa-weight-hanging text-slate-300 text-xs"></i>
+          </div>
+          <div id="kpiPesoTotal" class="text-2xl font-extrabold text-slate-900 mt-2 tabular-nums">0,00 ton</div>
+          <div id="kpiPesoKg" class="text-[11px] text-slate-400 mt-1">0 kg no total</div>
+        </div>
+
+        <div class="ent-panel p-4 rounded-xl">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-500">Média por Pessoa</span>
+            <i class="fa-solid fa-users text-sky-500 text-xs"></i>
+          </div>
+          <div id="kpiPorPessoa" class="text-2xl font-extrabold text-sky-700 mt-2 tabular-nums">R$ 0,00</div>
+          <div id="kpiSubPessoas" class="text-[11px] text-slate-400 mt-1">Baseada na equipe filtrada</div>
+        </div>
+
+        <div class="ent-panel p-4 rounded-xl">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-semibold text-slate-500">Recibos com Movimento</span>
+            <i class="fa-solid fa-store text-amber-500 text-xs"></i>
+          </div>
+          <div id="kpiLojasAtivas" class="text-2xl font-extrabold text-slate-900 mt-2 tabular-nums">0</div>
+          <div class="text-[11px] text-slate-400 mt-1">De 8 recibos cadastrados</div>
+        </div>
+      </section>
+
+      <!-- 3. Tabela Principal com Botões por Loja -->
+      <section id="secao-lancamentos" class="ent-panel rounded-xl overflow-hidden flex flex-col">
+        <div class="px-5 py-3.5 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5">
+            <h2 class="text-sm font-extrabold text-slate-900">Lançamentos de Carga e Descarga</h2>
+            <span id="badgeContagem" class="text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 px-2.5 py-0.5 rounded-full tabular-nums">0 itens</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="badgeSelecionados" class="hidden text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-1 rounded-lg tabular-nums">0 selecionado(s)</span>
+            <button id="btnExcluirSelecionados" onclick="excluirSelecionados()" class="hidden text-xs bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-trash-can"></i> Excluir Selecionados
+            </button>
+            <button onclick="exportarExcel()" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
+              <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
+            </button>
+            <button onclick="encerrarDiaManual()" class="text-xs bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer" title="Move os lançamentos de hoje para o Histórico e zera a tela">
+              <i class="fa-solid fa-box-archive"></i> Encerrar Dia
+            </button>
+            <button onclick="limparLancamentos()" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">
+              <i class="fa-solid fa-trash-can"></i> Limpar Tudo
+            </button>
+          </div>
+        </div>
+
+        <!-- Botões Rápidos por Loja -->
+        <div id="barraLojas" class="px-5 py-2.5 bg-slate-50/70 border-b border-slate-200 flex flex-wrap items-center gap-2">
+          <!-- Gerado via JS -->
+        </div>
+
+        <!-- Filtros -->
+        <div class="px-5 py-3 bg-white border-b border-slate-200 flex flex-col md:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-xs"></i>
+            <input type="text" id="filtroBusca" oninput="atualizarTudo()" placeholder="Buscar por Nº da NFE, observação ou loja..."
+              class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:border-emerald-500 outline-none" />
+          </div>
+          <select id="filtroTipo" onchange="atualizarTudo()" class="px-3 py-1.5 text-xs rounded-lg border border-slate-200 bg-white font-semibold text-slate-700 outline-none">
+            <option value="">Todos os Tipos</option>
+            <option value="Carrego">Carrego</option>
+            <option value="Descarrego">Descarrego</option>
+            <option value="Transferência">Transferência</option>
+            <option value="Movimentação">Movimentação</option>
+          </select>
+        </div>
+
+        <!-- Tabela -->
+        <div class="table-container overflow-x-auto max-h-[520px]">
+          <table class="w-full border-collapse text-xs tabular-nums">
+            <thead class="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider sticky top-0 z-10 border-b border-slate-200">
+              <tr>
+                <th class="py-2.5 px-2 text-center w-9">
+                  <input type="checkbox" id="chkMarcarTodos" onchange="toggleMarcarTodos(this.checked)" title="Marcar / Desmarcar todos" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600" />
+                </th>
+                <th class="py-2.5 px-2 text-center">Rec.</th>
+                <th class="py-2.5 px-2 text-center">Tipo</th>
+                <th class="py-2.5 px-2 text-center">Nº NFE</th>
+                <th class="py-2.5 px-2 text-center">Peso (kg)</th>
+                <th class="py-2.5 px-2 text-center">Toneladas</th>
+                <th class="py-2.5 px-2 text-center">Valor / Ton</th>
+                <th class="py-2.5 px-2 text-center">Total Carga</th>
+                <th class="py-2.5 px-2 text-center">Pessoas</th>
+                <th class="py-2.5 px-2 text-center text-sky-800">A Pagar</th>
+                <th class="py-2.5 px-2 text-center bg-emerald-50/70 text-emerald-900">Por Pessoa (R$)</th>
+                <th class="py-2.5 px-2 text-center bg-sky-50/70 text-sky-900">Total a Pagar (R$)</th>
+                <th class="py-2.5 px-2 text-center">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="tabelaCorpo" class="divide-y divide-slate-100 bg-white">
+            </tbody>
+          </table>
+        </div>
+      </section>
+      </div>
+
+      <!-- ================================================================ -->
+      <!-- ABA: HISTÓRICO / ARQUIVO (Guardado por 6+ meses no navegador)     -->
+      <!-- ================================================================ -->
+      <div id="viewHistorico" class="hidden space-y-5">
+        <section class="ent-panel rounded-xl p-5 border-l-4 border-l-amber-500 bg-white">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                <i class="fa-solid fa-box-archive text-amber-500"></i>
+                Histórico de Lançamentos Arquivados
+              </h2>
+              <p class="text-[11px] text-slate-500">
+                A cada novo dia o painel de <b>Lançamentos do Dia</b> começa limpo, e tudo fica arquivado aqui automaticamente por tempo indeterminado (pelo menos 6 meses) até você excluir.
+              </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button onclick="exportarHistoricoExcel()" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
+              </button>
+              <button onclick="gerarPDFHistorico()" class="text-xs bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-file-pdf text-rose-400"></i> Gerar PDF Filtrado
+              </button>
+              <button onclick="limparTodoHistorico()" class="text-xs text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg font-semibold cursor-pointer">
+                <i class="fa-solid fa-trash-can"></i> Apagar Histórico
+              </button>
+            </div>
+          </div>
+
+          <!-- Filtros do Histórico -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+            <div>
+              <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Data Inicial</label>
+              <input type="date" id="histDataIni" onchange="renderizarHistorico()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Data Final</label>
+              <input type="date" id="histDataFim" onchange="renderizarHistorico()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white outline-none" />
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Rec.</label>
+              <select id="histLoja" onchange="renderizarHistorico()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold outline-none">
+                <option value="">Todos os Rec.</option>
+                <option value="Rec. 01">Rec. 01</option>
+                <option value="Rec. 02">Rec. 02</option>
+                <option value="Rec. 03">Rec. 03</option>
+                <option value="Rec. 04">Rec. 04</option>
+                <option value="Rec. 05">Rec. 05</option>
+                <option value="Rec. 06">Rec. 06</option>
+                <option value="Rec. 07">Rec. 07</option>
+                <option value="Rec. 08">Rec. 08</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Tipo</label>
+              <select id="histTipo" onchange="renderizarHistorico()" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-semibold outline-none">
+                <option value="">Todos os Tipos</option>
+                <option value="Carrego">Carrego</option>
+                <option value="Descarrego">Descarrego</option>
+                <option value="Transferência">Transferência</option>
+                <option value="Movimentação">Movimentação</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-bold text-slate-500 text-[10px] uppercase mb-1">Buscar (NFE / Fornecedor)</label>
+              <input type="text" id="histBusca" oninput="renderizarHistorico()" placeholder="Ex: 114050 ou adubo..." class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white outline-none" />
+            </div>
+          </div>
+
+          <!-- Resumo rápido do Histórico Filtrado -->
+          <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+            <div class="flex flex-wrap items-center gap-3">
+              <span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold" id="histBadgeQtd">0 registros</span>
+              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">Total a Pagar: <span id="histTotalValor">R$ 0,00</span></span>
+            </div>
+            <span class="text-[11px] text-slate-400">Dica: use o botão <b>Backup</b> no menu lateral para salvar uma cópia de segurança em arquivo.</span>
+          </div>
+        </section>
+
+        <!-- Tabela do Histórico -->
+        <section class="ent-panel rounded-xl overflow-hidden">
+          <div class="table-container overflow-x-auto max-h-[560px]">
+            <table class="w-full border-collapse text-xs tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 uppercase font-bold text-[10px] tracking-wider sticky top-0 z-10 border-b border-slate-200">
+                <tr>
+                  <th class="py-2.5 px-2 text-center">Data</th>
+                  <th class="py-2.5 px-2 text-center">Rec.</th>
+                  <th class="py-2.5 px-2 text-center">Tipo</th>
+                  <th class="py-2.5 px-2 text-center">Nº NFE</th>
+                  <th class="py-2.5 px-2 text-left">Fornecedor</th>
+                  <th class="py-2.5 px-2 text-left">Produto</th>
+                  <th class="py-2.5 px-2 text-center">Qtde / Unid.</th>
+                  <th class="py-2.5 px-2 text-center">V. Unit.</th>
+                  <th class="py-2.5 px-2 text-center bg-sky-50/70 text-sky-900">Total a Pagar</th>
+                  <th class="py-2.5 px-2 text-center">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabelaHistoricoCorpo" class="divide-y divide-slate-100 bg-white">
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+
+  <!-- Modal Dados do Cabaceiro -->
+  <div id="modalCabaceiro" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Dados do Cabaceiro</h3>
+          <p class="text-xs text-slate-400">Informações impressas nos recibos em PDF</p>
+        </div>
+        <button onclick="fecharModalCabaceiro()" class="text-slate-400 hover:text-white text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-6 space-y-3.5 text-xs">
+        <div>
+          <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Nome do Cabaceiro</label>
+          <input type="text" id="recNomeCabaceiro" value="Jose Maria de Sousa Silva" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">CPF</label>
+          <input type="text" id="recCpfCabaceiro" value="635.268.633-85" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-mono outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Cód. Fornecedor (Padrão)</label>
+          <input type="text" id="recFornecedor" value="10002891 T.Fertil Gba" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-600 text-[10px] uppercase mb-1">Tipo de Produto (Padrão)</label>
+          <input type="text" id="recTipoProduto" value="Adubos / Defensivos" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white outline-none" />
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="fecharModalCabaceiro()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer">Salvar e Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Modal Gerenciar Fornecedores -->
+  <div id="modalFornecedores" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Cadastro de Fornecedores</h3>
+          <p class="text-xs text-slate-400">Salve uma vez e selecione pelas setinhas no Lançamento Rápido</p>
+        </div>
+        <button onclick="fecharModalFornecedores()" class="text-slate-400 hover:text-white text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="p-6 space-y-4 text-xs">
+        <form onsubmit="adicionarFornecedor(event)" class="flex gap-2">
+          <input type="text" id="novoFornecedorInput" required placeholder="Ex: 10002891 T.Fertil Gba" class="flex-1 px-3 py-2 rounded-lg border border-slate-300 bg-slate-50 focus:bg-white font-semibold outline-none focus:border-emerald-500" />
+          <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer whitespace-nowrap">
+            <i class="fa-solid fa-plus mr-1"></i> Salvar
+          </button>
+        </form>
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Fornecedores Salvos</div>
+          <ul id="listaFornecedoresSalvos" class="max-h-56 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl bg-slate-50/50">
+            <!-- Gerado via JS -->
+          </ul>
+        </div>
+        <div class="pt-3 flex justify-end border-t border-slate-100">
+          <button type="button" onclick="fecharModalFornecedores()" class="px-5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-lg font-bold cursor-pointer">Fechar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- Modal Editar Lançamento -->
+  <div id="modalEditar" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Editar Lançamento</h3>
+          <p class="text-xs text-slate-400">Altere os dados e salve para recalcular automaticamente</p>
+        </div>
+        <button onclick="fecharModalEditar()" class="text-slate-400 hover:text-white text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="salvarEdicaoLancamento(event)" class="p-6 space-y-3.5 text-xs">
+        <input type="hidden" id="editId" />
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Rec.</label>
+            <select id="editLoja" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+              <option value="Rec. 01">Rec. 01</option>
+              <option value="Rec. 02">Rec. 02</option>
+              <option value="Rec. 03">Rec. 03</option>
+              <option value="Rec. 04">Rec. 04</option>
+              <option value="Rec. 05">Rec. 05</option>
+              <option value="Rec. 06">Rec. 06</option>
+              <option value="Rec. 07">Rec. 07</option>
+              <option value="Rec. 08">Rec. 08</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo</label>
+            <select id="editTipo" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+              <option value="Carrego">Carrego</option>
+              <option value="Descarrego">Descarrego</option>
+              <option value="Movimentação">Movimentação</option>
+              <option value="Transferência">Transferência</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block font-bold text-slate-700 mb-1">Data</label>
+            <input type="date" id="editData" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nº NFE</label>
+            <input type="text" id="editNfe" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Unidade</label>
+            <select id="editUnidade" onchange="aoMudarUnidadeEditar()" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+              <option value="Toneladas">Toneladas (kg → Ton)</option>
+              <option value="Rolos">Rolos</option>
+              <option value="Sacos">Sacos</option>
+              <option value="Unidades">Unidades</option>
+              <option value="Caixas">Caixas</option>
+              <option value="Outro">Outro</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label id="lblEditQtd" class="block font-bold text-slate-700 mb-1">Peso (kg) *</label>
+            <input type="number" id="editPesoKg" required min="0.01" step="any" class="w-full px-3 py-2 rounded-lg border border-emerald-500 font-bold" />
+          </div>
+        </div>
+        <div id="wrapEditUnidadeOutro" class="hidden">
+          <label class="block font-bold text-slate-700 mb-1">Qual unidade?</label>
+          <input type="text" id="editUnidadeOutro" placeholder="Ex: Fardos" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-semibold" />
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label id="lblEditValorUnit" class="block font-bold text-slate-700 mb-1">V. Unit. (R$)</label>
+            <input type="text" inputmode="decimal" id="editValorTon" required class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold text-center" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Pessoas</label>
+            <input type="number" id="editPessoas" required min="1" step="1" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold text-center" />
+          </div>
+          <div>
+            <label class="block font-bold text-sky-700 mb-1">A Pagar</label>
+            <input type="number" id="editPessoasPagar" required min="0" step="1" class="w-full px-3 py-2 rounded-lg border border-sky-400 bg-sky-50/50 font-bold text-center" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Cód. Fornecedor</label>
+            <input type="text" id="editFornecedor" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo de Produto</label>
+            <input type="text" id="editTipoProduto" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+          </div>
+        </div>
+        <div>
+          <span class="block font-bold text-slate-600 text-[10px] uppercase mb-1.5">Marcar no PDF:</span>
+          <div class="flex flex-wrap gap-x-3 gap-y-1.5">
+            <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="editChkCompraCif" class="accent-rose-600" /> Compra CIF</label>
+            <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="editChkCompraFob" class="accent-rose-600" /> Compra FOB</label>
+            <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="editChkVendaCif" class="accent-rose-600" /> Venda CIF</label>
+            <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="editChkTransfRecebida" class="accent-rose-600" /> Transf. Recebida</label>
+            <label class="inline-flex items-center gap-1 cursor-pointer"><input type="checkbox" id="editChkTransfEnviada" class="accent-rose-600" /> Transf. Enviada</label>
+          </div>
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="fecharModalEditar()" class="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg font-semibold cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold cursor-pointer">
+            <i class="fa-solid fa-check mr-1"></i> Salvar Alterações
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal Novo Lançamento -->
+  <div id="modalNovo" class="fixed inset-0 bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold">Novo Lançamento de Carga / Descarga</h3>
+          <p class="text-xs text-slate-400">O cálculo em toneladas e o rateio são feitos automaticamente</p>
+        </div>
+        <button onclick="fecharModalNovo()" class="text-slate-400 hover:text-white text-xl cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form onsubmit="salvarLancamento(event)" class="p-6 space-y-4 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Rec.</label>
+            <select id="novoLoja" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+              <option value="Rec. 01">Rec. 01</option>
+              <option value="Rec. 02">Rec. 02</option>
+              <option value="Rec. 03">Rec. 03</option>
+              <option value="Rec. 04" selected>Rec. 04</option>
+              <option value="Rec. 05">Rec. 05</option>
+              <option value="Rec. 06">Rec. 06</option>
+              <option value="Rec. 07">Rec. 07</option>
+              <option value="Rec. 08">Rec. 08</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Tipo de Operação</label>
+            <select id="novoTipo" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
+              <option value="Carrego">Carrego</option>
+              <option value="Descarrego">Descarrego</option>
+              <option value="Carrego e Descarrego">Carrego e Descarrego</option>
+              <option value="Movimentação">Movimentação</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Nº da NFE / Referência</label>
+            <input type="text" id="novoNfe" placeholder="Ex: 119483" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Peso (kg) <span class="text-rose-600">*</span></label>
+            <input type="number" id="novoPesoKg" required min="0.1" step="any" placeholder="Ex: 21000" class="w-full px-3 py-2 rounded-lg border border-emerald-500 font-bold" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Valor por Tonelada (R$)</label>
+            <input type="number" id="novoValorTon" required min="0" step="0.01" value="19" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">Qtd. de Pessoas</label>
+            <input type="number" id="novoPessoas" required min="1" step="1" value="1" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">Observação (opcional)</label>
+          <input type="text" id="novoObs" placeholder="Ex: Tianguá, CIF, Netafim..." class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="fecharModalNovo()" class="px-4 py-2 bg-slate-200 text-slate-800 rounded-lg font-semibold cursor-pointer">Cancelar</button>
+          <button type="submit" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-bold cursor-pointer">Salvar Lançamento</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'terrafertil_carga_descarga_v1';
+    const HISTORICO_KEY = 'terrafertil_historico_v1';
+    const DATA_ATUAL_KEY = 'terrafertil_data_ativa_v1';
+    const FORNECEDORES_KEY = 'terrafertil_fornecedores_v1';
+    let fornecedoresSalvos = [];
+    let historico = [];
+    let abaAtiva = 'hoje';
+
+    function obterDataHojeISO() {
+      const now = new Date();
+      const yyyy = now.getFullYear();
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const dd = String(now.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
+    function formatarDataBR(iso) {
+      if (!iso) return '-';
+      const p = String(iso).split('-');
+      if (p.length !== 3) return iso;
+      return `${p[2]}/${p[1]}/${p[0]}`;
+    }
+
+    function salvarHistorico() {
+      localStorage.setItem(HISTORICO_KEY, JSON.stringify(historico));
+      const b = document.getElementById('badgeNavHistorico');
+      if (b) b.textContent = historico.length;
+    }
+
+    function verificarViradaDeDia() {
+      const hoje = obterDataHojeISO();
+      const dataSalva = localStorage.getItem(DATA_ATUAL_KEY);
+
+      if (dataSalva && dataSalva !== hoje) {
+        // Virou o dia! Move automaticamente os lançamentos do dia anterior para o histórico
+        if (Array.isArray(lancamentos) && lancamentos.length > 0) {
+          const arquivados = lancamentos.map(item => ({
+            ...item,
+            dataRegistro: item.dataRegistro || dataSalva
+          }));
+          historico = [...arquivados, ...historico];
+          lancamentos = [];
+          selecionados.clear();
+          salvar();
+          salvarHistorico();
+        }
+      }
+      localStorage.setItem(DATA_ATUAL_KEY, hoje);
+    }
+
+    function alternarAba(aba) {
+      abaAtiva = aba;
+      const vHoje = document.getElementById('viewHoje');
+      const vHist = document.getElementById('viewHistorico');
+      const btnHoje = document.getElementById('navBtnHoje');
+      const btnHist = document.getElementById('navBtnHistorico');
+
+      if (aba === 'historico') {
+        if (vHoje) vHoje.classList.add('hidden');
+        if (vHist) vHist.classList.remove('hidden');
+        if (btnHoje) btnHoje.classList.remove('nav-item-active');
+        if (btnHist) btnHist.classList.add('nav-item-active');
+        renderizarHistorico();
+      } else {
+        if (vHist) vHist.classList.add('hidden');
+        if (vHoje) vHoje.classList.remove('hidden');
+        if (btnHist) btnHist.classList.remove('nav-item-active');
+        if (btnHoje) btnHoje.classList.add('nav-item-active');
+      }
+    }
+
+    function encerrarDiaManual() {
+      if (!lancamentos.length) return alert('Não há lançamentos hoje para arquivar.');
+      if (!confirm(`Deseja arquivar os ${lancamentos.length} lançamento(s) de hoje no Histórico e zerar a tela?`)) return;
+      const hoje = obterDataHojeISO();
+      const arquivados = lancamentos.map(item => ({
+        ...item,
+        dataRegistro: item.dataRegistro || hoje
+      }));
+      historico = [...arquivados, ...historico];
+      lancamentos = [];
+      selecionados.clear();
+      salvar();
+      salvarHistorico();
+      atualizarTudo();
+      alert('Dia encerrado! Os lançamentos foram movidos para o Histórico.');
+    }
+
+    function obterHistoricoFiltrado() {
+      const ini = document.getElementById('histDataIni')?.value || '';
+      const fim = document.getElementById('histDataFim')?.value || '';
+      const loja = document.getElementById('histLoja')?.value || '';
+      const tipo = document.getElementById('histTipo')?.value || '';
+      const q = (document.getElementById('histBusca')?.value || '').toLowerCase().trim();
+
+      return historico.filter(i => {
+        const dt = i.dataRegistro || '';
+        if (ini && dt < ini) return false;
+        if (fim && dt > fim) return false;
+        if (loja && i.loja !== loja) return false;
+        if (tipo && i.tipo !== tipo) return false;
+        if (q && !`${i.loja} ${i.tipo} ${i.nfe} ${i.fornecedor || ''} ${i.tipoProduto || ''} ${i.obs || ''}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function renderizarHistorico() {
+      const filtrados = obterHistoricoFiltrado();
+      const tbody = document.getElementById('tabelaHistoricoCorpo');
+      if (!tbody) return;
+
+      let somaTotal = 0;
+      filtrados.forEach(i => {
+        const isTon = !i.unidade || i.unidade === 'Toneladas';
+        const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+        const pes = Math.max(1, i.pessoas || 1);
+        const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+        somaTotal += ((qtdBase / pes) * pagar) * (i.valorTon || 0);
+      });
+
+      const bQtd = document.getElementById('histBadgeQtd');
+      const bTot = document.getElementById('histTotalValor');
+      if (bQtd) bQtd.textContent = `${filtrados.length} registro(s)`;
+      if (bTot) bTot.textContent = formatBRL(somaTotal);
+
+      if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="10" class="py-12 text-center text-slate-400">Nenhum lançamento encontrado no Histórico para este filtro.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map((i, idx) => {
+        const isTon = !i.unidade || i.unidade === 'Toneladas';
+        const unLabel = i.unidade || 'Toneladas';
+        const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+        const pes = Math.max(1, i.pessoas || 1);
+        const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+        const qtdProRata = (qtdBase / pes) * pagar;
+        const valorLinha = qtdProRata * (i.valorTon || 0);
+        const qtdTxt = isTon
+          ? `${qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} ton`
+          : `${qtdProRata.toLocaleString('pt-BR', { maximumFractionDigits: 2 })} ${unLabel}`;
+        return `<tr class="hover:bg-slate-50 transition">
+          <td class="py-2 px-2 text-center font-semibold text-slate-700 whitespace-nowrap">${formatarDataBR(i.dataRegistro)}</td>
+          <td class="py-2 px-2 text-center font-bold text-slate-800">${i.loja}</td>
+          <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${i.tipo}</span></td>
+          <td class="py-2 px-2 text-center font-mono text-slate-700">${i.nfe}</td>
+          <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[160px]">${i.fornecedor || '-'}</td>
+          <td class="py-2 px-2 text-left text-slate-600 truncate max-w-[140px]">${i.tipoProduto || '-'}</td>
+          <td class="py-2 px-2 text-center font-semibold">${qtdTxt}</td>
+          <td class="py-2 px-2 text-center text-slate-600">${formatBRL(i.valorTon)}</td>
+          <td class="py-2 px-2 text-center bg-sky-50/40 font-extrabold text-sky-800">${formatBRL(valorLinha)}</td>
+          <td class="py-2 px-2 text-center">
+            <button onclick="removerItemHistorico(${i.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Excluir do histórico">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function removerItemHistorico(id) {
+      if (!confirm('Deseja excluir este registro do Histórico?')) return;
+      historico = historico.filter(x => x.id !== id);
+      salvarHistorico();
+      renderizarHistorico();
+    }
+
+    function limparTodoHistorico() {
+      if (!historico.length) return;
+      if (!confirm(`Tem certeza que deseja apagar TODOS os ${historico.length} registros do Histórico?`)) return;
+      historico = [];
+      salvarHistorico();
+      renderizarHistorico();
+    }
+
+    function gerarPDFHistorico() {
+      const todos = obterHistoricoFiltrado();
+      if (!todos.length) return alert('Nenhum registro no histórico para gerar o PDF.');
+      const carregos = todos.filter(i => i.tipo === 'Carrego');
+      const descarregos = todos.filter(i => i.tipo === 'Descarrego');
+      const outros = todos.filter(i => i.tipo !== 'Carrego' && i.tipo !== 'Descarrego');
+      const grupos = [];
+      if (carregos.length > 0) grupos.push({ itens: carregos, tipoLabel: 'Carrego' });
+      if (descarregos.length > 0) grupos.push({ itens: descarregos, tipoLabel: 'Descarrego' });
+      if (outros.length > 0) grupos.push({ itens: outros, tipoLabel: 'Outros' });
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const dataStr = formatarDataBR(obterDataHojeISO()).replace(/\//g, '-');
+      grupos.forEach((g, idx) => {
+        if (idx > 0) doc.addPage();
+        desenharPaginaRecibo(doc, g.itens, dataStr, g.tipoLabel);
+      });
+      doc.save(`Recibo_Historico_TerraFertil_${dataStr}.pdf`);
+    }
+
+    function exportarHistoricoExcel() {
+      const filtrados = obterHistoricoFiltrado();
+      if (!filtrados.length) return alert('Nenhum registro no histórico para exportar.');
+      const dados = filtrados.map(i => {
+        const isTon = !i.unidade || i.unidade === 'Toneladas';
+        const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+        const pes = Math.max(1, i.pessoas || 1);
+        const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+        return {
+          Data: formatarDataBR(i.dataRegistro),
+          Loja: i.loja,
+          Tipo: i.tipo,
+          NFE: i.nfe,
+          Fornecedor: i.fornecedor || '',
+          Produto: i.tipoProduto || '',
+          Unidade: i.unidade || 'Toneladas',
+          Qtde_Informada: i.pesoKg,
+          Valor_Unitario: i.valorTon,
+          Pessoas: pes,
+          A_Pagar: pagar,
+          Total_a_Pagar: ((qtdBase / pes) * pagar) * (i.valorTon || 0)
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(dados);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Historico');
+      XLSX.writeFile(wb, `Historico_TerraFertil_${obterDataHojeISO()}.xlsx`);
+    }
+
+    // Dados iniciais extraídos diretamente da planilha VALOR DE CARGA E DESCARGA.xlt
+    const DADOS_INICIAIS = [
+      { id: 1, loja: 'Rec. 01', tipo: 'Transferência', nfe: '119483', pesoKg: 21000, valorTon: 19, pessoas: 1, obs: 'Transf.' },
+      { id: 2, loja: 'Rec. 01', tipo: 'Carrego', nfe: '119492', pesoKg: 1000, valorTon: 19, pessoas: 1, obs: 'Tianguá' },
+      { id: 3, loja: 'Rec. 03', tipo: 'Carrego', nfe: '202519', pesoKg: 7000, valorTon: 19, pessoas: 1, obs: 'Transf. Tianguá' },
+      { id: 4, loja: 'Rec. 04', tipo: 'Carrego', nfe: '119473', pesoKg: 2150, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 5, loja: 'Rec. 04', tipo: 'Descarrego', nfe: '119473', pesoKg: 2150, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 6, loja: 'Rec. 04', tipo: 'Movimentação', nfe: 'Mov.', pesoKg: 1700, valorTon: 19, pessoas: 1, obs: '' },
+      { id: 7, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119504', pesoKg: 5, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 8, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119503', pesoKg: 150, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 9, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119498', pesoKg: 760, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 10, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119490', pesoKg: 510, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 11, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119497', pesoKg: 250, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 12, loja: 'Rec. 05', tipo: 'Descarrego', nfe: '119491', pesoKg: 114.5, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 13, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119504', pesoKg: 5, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 14, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119503', pesoKg: 150, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 15, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119498', pesoKg: 760, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 16, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119490', pesoKg: 510, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 17, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119497', pesoKg: 250, valorTon: 19, pessoas: 1, obs: 'CIF' },
+      { id: 18, loja: 'Rec. 05', tipo: 'Carrego', nfe: '119491', pesoKg: 114.5, valorTon: 19, pessoas: 1, obs: 'CIF' }
+    ];
+
+    let lancamentos = [];
+    let lojaAtiva = '';
+    let selecionados = new Set();
+
+    function salvar() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(lancamentos));
+    }
+
+    function formatBRL(v) {
+      return 'R$ ' + (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function normalizarNomeLoja(sheetName) {
+      const m = String(sheetName || '').match(/(\d+)/);
+      if (!m) return null;
+      return `Loja ${String(parseInt(m[1], 10)).padStart(2, '0')}`;
+    }
+
+    function normalizarTipo(str) {
+      const s = String(str || '').toLowerCase();
+      if (s.includes('desc')) return 'Descarrego';
+      if (s.includes('carr')) return 'Carrego';
+      if (s.includes('tran')) return 'Transferência';
+      return 'Movimentação';
+    }
+
+    async function importarPlanilha(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const novos = [];
+        let idSeq = Date.now();
+
+        wb.SheetNames.forEach(sheetName => {
+          const loja = normalizarNomeLoja(sheetName);
+          if (!loja) return;
+          const ws = wb.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+          let valorTon = 19;
+          let pessoas = 1;
+          for (let i = 0; i < Math.min(rows.length, 6); i++) {
+            const pVal = parseFloat(rows[i][0]);
+            const tVal = parseFloat(rows[i][2]);
+            if (!isNaN(pVal) && pVal >= 1 && pVal <= 30 && i === 4) pessoas = Math.round(pVal);
+            if (!isNaN(tVal) && tVal > 0 && tVal < 200 && i === 4) valorTon = tVal;
+          }
+
+          let tipoAtual = 'Movimentação';
+          for (let r = 2; r < rows.length; r++) {
+            const row = rows[r];
+            const colTipo = String(row[5] || '').trim();
+            const colNfe = String(row[6] || '').trim();
+            const colPeso = parseFloat(String(row[7] || '').replace(',', '.'));
+            if (colTipo && /carr|desc|tran/i.test(colTipo)) tipoAtual = normalizarTipo(colTipo);
+            if (!isNaN(colPeso) && colPeso > 0) {
+              novos.push({
+                id: idSeq++,
+                loja,
+                tipo: tipoAtual,
+                nfe: colNfe || '-',
+                pesoKg: colPeso,
+                valorTon,
+                pessoas,
+                obs: colTipo
+              });
+            }
+          }
+        });
+
+        if (novos.length === 0) {
+          alert('Nenhum peso numérico válido foi encontrado nas abas da planilha.');
+          return;
+        }
+
+        lancamentos = novos;
+        salvar();
+        document.getElementById('statusImportacao').textContent = `Importado: ${file.name} (${novos.length} itens)`;
+        atualizarTudo();
+      } catch (err) {
+        alert('Erro ao ler a planilha: ' + err.message);
+      }
+    }
+
+    function aplicarPessoasPadrao() {
+      const p = Math.max(1, parseInt(document.getElementById('paramPessoas').value, 10) || 1);
+      if (document.getElementById('rapPessoas')) document.getElementById('rapPessoas').value = p;
+      atualizarPreviaRapida();
+      lancamentos.forEach(item => { item.pessoas = p; });
+      salvar();
+      atualizarTudo();
+    }
+
+    function selecionarLoja(loja) {
+      lojaAtiva = (lojaAtiva === loja && loja !== '') ? '' : loja;
+      atualizarTudo();
+    }
+
+    function renderizarBarraLojas() {
+      const barra = document.getElementById('barraLojas');
+      const lojas = ['Rec. 01', 'Rec. 02', 'Rec. 03', 'Rec. 04', 'Rec. 05', 'Rec. 06', 'Rec. 07', 'Rec. 08'];
+      let html = `<span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">Filtrar Rec.:</span>
+        <button onclick="selecionarLoja('')" class="px-3 py-1 rounded-md text-xs font-bold cursor-pointer transition ${lojaAtiva === '' ? 'bg-slate-900 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">
+          Todas (${lancamentos.length})
+        </button>`;
+      lojas.forEach(l => {
+        const qtd = lancamentos.filter(i => i.loja === l).length;
+        const ativo = lojaAtiva === l;
+        html += `<button onclick="selecionarLoja('${l}')" class="px-3 py-1 rounded-md text-xs font-bold cursor-pointer transition border ${ativo ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-white hover:bg-emerald-50 text-slate-700 border-slate-200'}">
+          ${l} <span class="opacity-70">(${qtd})</span>
+        </button>`;
+      });
+      barra.innerHTML = html;
+    }
+
+    function obterFiltrados() {
+      const q = (document.getElementById('filtroBusca').value || '').toLowerCase().trim();
+      const tipo = document.getElementById('filtroTipo').value;
+      return lancamentos.filter(i => {
+        if (lojaAtiva && i.loja !== lojaAtiva) return false;
+        if (tipo && i.tipo !== tipo) return false;
+        if (q && !`${i.loja} ${i.tipo} ${i.nfe} ${i.obs}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+    }
+
+    function atualizarTudo() {
+      renderizarBarraLojas();
+      const filtrados = obterFiltrados();
+      const tbody = document.getElementById('tabelaCorpo');
+      document.getElementById('badgeContagem').textContent = `${filtrados.length} itens`;
+
+      let somaPesoKg = 0;
+      let somaValor = 0;
+      let somaPorPessoa = 0;
+      const lojasAtivasSet = new Set();
+
+      filtrados.forEach(i => {
+        const isTon = !i.unidade || i.unidade === 'Toneladas';
+        const qtdCalc = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+        const valTotalCarga = qtdCalc * i.valorTon;
+        const pes = Math.max(1, i.pessoas || 1);
+        const porPes = valTotalCarga / pes;
+
+        if (isTon) somaPesoKg += i.pesoKg;
+        somaValor += valTotalCarga;
+        somaPorPessoa += porPes;
+        lojasAtivasSet.add(i.loja);
+      });
+
+      document.getElementById('kpiValorTotal').textContent = formatBRL(somaValor);
+      document.getElementById('kpiSubNotas').textContent = `${filtrados.length} lançamento(s) filtrado(s)`;
+      document.getElementById('kpiPesoTotal').textContent = `${(somaPesoKg / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 3 })} ton`;
+      document.getElementById('kpiPesoKg').textContent = `${somaPesoKg.toLocaleString('pt-BR')} kg no total`;
+      document.getElementById('kpiPorPessoa').textContent = formatBRL(somaPorPessoa);
+      document.getElementById('kpiLojasAtivas').textContent = lojasAtivasSet.size;
+      atualizarEstadoSelecao(filtrados);
+
+      if (filtrados.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="13" class="py-12 text-center text-slate-400">Nenhum lançamento encontrado para este filtro.</td></tr>`;
+      } else {
+        tbody.innerHTML = filtrados.map(i => {
+          const isTon = !i.unidade || i.unidade === 'Toneladas';
+          const unLabel = i.unidade || 'Toneladas';
+          const qtdCalc = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+          const totalCarga = qtdCalc * i.valorTon;
+          const pes = Math.max(1, i.pessoas || 1);
+          const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+          const porPes = totalCarga / pes;
+          const totalAPagar = porPes * pagar;
+          const marcado = selecionados.has(i.id);
+          const colQtd1 = isTon ? i.pesoKg.toLocaleString('pt-BR') : `${i.pesoKg.toLocaleString('pt-BR')} ${unLabel}`;
+          const colQtd2 = isTon ? qtdCalc.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) : '—';
+          return `<tr class="hover:bg-slate-50 transition ${marcado ? 'bg-emerald-50/40' : ''}">
+            <td class="py-2 px-2 text-center">
+              <input type="checkbox" ${marcado ? 'checked' : ''} onchange="toggleSelecionarItem(${i.id}, this.checked)" class="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer accent-emerald-600" />
+            </td>
+            <td class="py-2 px-2 text-center font-bold text-slate-800">${i.loja}</td>
+            <td class="py-2 px-2 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">${i.tipo}</span></td>
+            <td class="py-2 px-2 text-center font-mono text-slate-700">${i.nfe}</td>
+            <td class="py-2 px-2 text-center font-semibold">${colQtd1}</td>
+            <td class="py-2 px-2 text-center text-slate-600">${colQtd2}</td>
+            <td class="py-2 px-2 text-center text-slate-600">${formatBRL(i.valorTon)}</td>
+            <td class="py-2 px-2 text-center font-semibold text-slate-700">${formatBRL(totalCarga)}</td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="1" value="${pes}" onchange="alterarPessoas(${i.id}, this.value)"
+                class="w-12 text-center font-bold border border-slate-300 rounded px-1 py-0.5 outline-none" />
+            </td>
+            <td class="py-2 px-2 text-center">
+              <input type="number" min="0" max="${pes}" value="${pagar}" onchange="alterarPessoasPagar(${i.id}, this.value)"
+                class="w-12 text-center font-bold border border-sky-400 bg-sky-50/60 text-sky-900 rounded px-1 py-0.5 outline-none" />
+            </td>
+            <td class="py-2 px-2 text-center bg-emerald-50/40 font-extrabold text-emerald-700">${formatBRL(porPes)}</td>
+            <td class="py-2 px-2 text-center bg-sky-50/40 font-extrabold text-sky-800">${formatBRL(totalAPagar)}</td>
+            <td class="py-2 px-2 text-center whitespace-nowrap">
+              <button onclick="abrirModalEditar(${i.id})" class="text-slate-400 hover:text-sky-600 cursor-pointer mr-2" title="Editar lançamento">
+                <i class="fa-solid fa-pen-to-square"></i>
+              </button>
+              <button onclick="removerLancamento(${i.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Excluir">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          </tr>`;
+        }).join('');
+      }
+
+    }
+
+    function alterarPessoas(id, val) {
+      const item = lancamentos.find(x => x.id === id);
+      if (item) {
+        const pes = Math.max(1, parseInt(val, 10) || 1);
+        item.pessoas = pes;
+        if (typeof item.pessoasPagar !== 'number' || item.pessoasPagar > pes) {
+          item.pessoasPagar = pes;
+        }
+        salvar();
+        atualizarTudo();
+      }
+    }
+
+    function alterarPessoasPagar(id, val) {
+      const item = lancamentos.find(x => x.id === id);
+      if (item) {
+        const pes = Math.max(1, item.pessoas || 1);
+        const pagar = parseInt(val, 10);
+        item.pessoasPagar = isNaN(pagar) ? pes : Math.max(0, Math.min(pes, pagar));
+        salvar();
+        atualizarTudo();
+      }
+    }
+
+    function toggleMarcarTodos(checked) {
+      const filtrados = obterFiltrados();
+      filtrados.forEach(i => {
+        if (checked) selecionados.add(i.id);
+        else selecionados.delete(i.id);
+      });
+      atualizarTudo();
+    }
+
+    function toggleSelecionarItem(id, checked) {
+      if (checked) selecionados.add(id);
+      else selecionados.delete(id);
+      atualizarTudo();
+    }
+
+    function atualizarEstadoSelecao(filtrados) {
+      // Remove IDs que não existem mais
+      const idsExistentes = new Set(lancamentos.map(x => x.id));
+      for (const id of Array.from(selecionados)) {
+        if (!idsExistentes.has(id)) selecionados.delete(id);
+      }
+      const chkTodos = document.getElementById('chkMarcarTodos');
+      if (chkTodos) {
+        const qtdMarcadosFiltrados = filtrados.filter(i => selecionados.has(i.id)).length;
+        chkTodos.checked = filtrados.length > 0 && qtdMarcadosFiltrados === filtrados.length;
+        chkTodos.indeterminate = qtdMarcadosFiltrados > 0 && qtdMarcadosFiltrados < filtrados.length;
+      }
+      const badge = document.getElementById('badgeSelecionados');
+      const btnExc = document.getElementById('btnExcluirSelecionados');
+      if (selecionados.size > 0) {
+        if (badge) { badge.textContent = `${selecionados.size} selecionado(s)`; badge.classList.remove('hidden'); }
+        if (btnExc) btnExc.classList.remove('hidden');
+      } else {
+        if (badge) badge.classList.add('hidden');
+        if (btnExc) btnExc.classList.add('hidden');
+      }
+    }
+
+    function excluirSelecionados() {
+      if (selecionados.size === 0) return;
+      if (!confirm(`Deseja excluir os ${selecionados.size} lançamento(s) selecionado(s)?`)) return;
+      lancamentos = lancamentos.filter(x => !selecionados.has(x.id));
+      selecionados.clear();
+      salvar();
+      atualizarTudo();
+    }
+
+    function removerLancamento(id) {
+      lancamentos = lancamentos.filter(x => x.id !== id);
+      selecionados.delete(id);
+      salvar();
+      atualizarTudo();
+    }
+
+    function limparLancamentos() {
+      if (!confirm('Deseja limpar todos os lançamentos?')) return;
+      lancamentos = [];
+      selecionados.clear();
+      salvar();
+      atualizarTudo();
+    }
+
+    function carregarFornecedores() {
+      const salvo = localStorage.getItem(FORNECEDORES_KEY);
+      if (salvo) {
+        try { fornecedoresSalvos = JSON.parse(salvo); } catch { fornecedoresSalvos = []; }
+      }
+      if (!Array.isArray(fornecedoresSalvos) || fornecedoresSalvos.length === 0) {
+        fornecedoresSalvos = ['10002891 T.Fertil Gba'];
+        localStorage.setItem(FORNECEDORES_KEY, JSON.stringify(fornecedoresSalvos));
+      }
+      renderizarFornecedores();
+    }
+
+    function salvarFornecedoresStorage() {
+      localStorage.setItem(FORNECEDORES_KEY, JSON.stringify(fornecedoresSalvos));
+    }
+
+    function renderizarFornecedores() {
+      const sel = document.getElementById('rapFornecedor');
+      if (sel) {
+        const atual = sel.value;
+        sel.innerHTML = fornecedoresSalvos.map(f =>
+          `<option value="${f.replace(/"/g, '&quot;')}">${f}</option>`
+        ).join('');
+        if (atual && fornecedoresSalvos.includes(atual)) sel.value = atual;
+      }
+      const ul = document.getElementById('listaFornecedoresSalvos');
+      if (ul) {
+        ul.innerHTML = fornecedoresSalvos.map((f, idx) => `
+          <li class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-white">
+            <span class="font-semibold text-slate-800 truncate">${f}</span>
+            <button type="button" onclick="removerFornecedor(${idx})" class="text-slate-400 hover:text-rose-600 cursor-pointer shrink-0" title="Remover">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </li>
+        `).join('');
+      }
+    }
+
+    function abrirModalFornecedores() {
+      renderizarFornecedores();
+      const m = document.getElementById('modalFornecedores');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      setTimeout(() => document.getElementById('novoFornecedorInput')?.focus(), 50);
+    }
+
+    function fecharModalFornecedores() {
+      const m = document.getElementById('modalFornecedores');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function adicionarFornecedor(e) {
+      e.preventDefault();
+      const inp = document.getElementById('novoFornecedorInput');
+      const nome = (inp.value || '').trim();
+      if (!nome) return;
+      if (!fornecedoresSalvos.includes(nome)) {
+        fornecedoresSalvos.push(nome);
+        salvarFornecedoresStorage();
+      }
+      renderizarFornecedores();
+      const sel = document.getElementById('rapFornecedor');
+      if (sel) sel.value = nome;
+      inp.value = '';
+      inp.focus();
+    }
+
+    function removerFornecedor(idx) {
+      if (fornecedoresSalvos.length <= 1) {
+        alert('Mantenha pelo menos 1 fornecedor cadastrado.');
+        return;
+      }
+      fornecedoresSalvos.splice(idx, 1);
+      salvarFornecedoresStorage();
+      renderizarFornecedores();
+    }
+
+    function abrirModalCabaceiro() {
+      const m = document.getElementById('modalCabaceiro');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function fecharModalCabaceiro() {
+      const m = document.getElementById('modalCabaceiro');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function aoMudarUnidadeEditar() {
+      const sel = document.getElementById('editUnidade')?.value || 'Toneladas';
+      const isTon = sel === 'Toneladas';
+      const wrapOutro = document.getElementById('wrapEditUnidadeOutro');
+      const lblQtd = document.getElementById('lblEditQtd');
+      if (wrapOutro) wrapOutro.classList.toggle('hidden', sel !== 'Outro');
+      if (lblQtd) lblQtd.textContent = isTon ? 'Peso (kg) *' : 'Qtde *';
+    }
+
+    function abrirModalEditar(id) {
+      const item = lancamentos.find(x => x.id === id);
+      if (!item) return;
+
+      document.getElementById('editId').value = item.id;
+      document.getElementById('editLoja').value = item.loja || 'Rec. 01';
+      document.getElementById('editTipo').value = item.tipo || 'Carrego';
+      document.getElementById('editData').value = item.dataRegistro || obterDataHojeISO();
+      document.getElementById('editNfe').value = item.nfe || '';
+
+      const un = item.unidade || 'Toneladas';
+      const unPadrao = ['Toneladas', 'Rolos', 'Sacos', 'Unidades', 'Caixas'];
+      if (unPadrao.includes(un)) {
+        document.getElementById('editUnidade').value = un;
+        document.getElementById('editUnidadeOutro').value = '';
+      } else {
+        document.getElementById('editUnidade').value = 'Outro';
+        document.getElementById('editUnidadeOutro').value = un;
+      }
+      aoMudarUnidadeEditar();
+
+      document.getElementById('editPesoKg').value = item.pesoKg || 0;
+      document.getElementById('editValorTon').value = (Number(item.valorTon) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const pes = Math.max(1, item.pessoas || 1);
+      const pagar = (typeof item.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, item.pessoasPagar)) : pes;
+      document.getElementById('editPessoas').value = pes;
+      document.getElementById('editPessoasPagar').value = pagar;
+
+      document.getElementById('editFornecedor').value = item.fornecedor || '';
+      document.getElementById('editTipoProduto').value = item.tipoProduto || '';
+      document.getElementById('editChkCompraCif').checked = !!item.compraCif;
+      document.getElementById('editChkCompraFob').checked = !!item.compraFob;
+      document.getElementById('editChkVendaCif').checked = !!item.vendaCif;
+      document.getElementById('editChkTransfRecebida').checked = !!item.transfRecebida;
+      document.getElementById('editChkTransfEnviada').checked = !!item.transfEnviada;
+
+      const m = document.getElementById('modalEditar');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function fecharModalEditar() {
+      const m = document.getElementById('modalEditar');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function salvarEdicaoLancamento(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById('editId').value);
+      const item = lancamentos.find(x => x.id === id);
+      if (!item) return;
+
+      const selUn = document.getElementById('editUnidade').value;
+      const unidadeFinal = selUn === 'Outro'
+        ? (document.getElementById('editUnidadeOutro').value.trim() || 'Unidades')
+        : selUn;
+
+      const pes = Math.max(1, parseInt(document.getElementById('editPessoas').value, 10) || 1);
+      const pagarRaw = parseInt(document.getElementById('editPessoasPagar').value, 10);
+      const pagar = isNaN(pagarRaw) ? pes : Math.max(0, Math.min(pes, pagarRaw));
+
+      item.loja = document.getElementById('editLoja').value;
+      item.tipo = document.getElementById('editTipo').value;
+      item.dataRegistro = document.getElementById('editData').value || obterDataHojeISO();
+      item.nfe = document.getElementById('editNfe').value.trim() || 'S/N';
+      item.unidade = unidadeFinal;
+      item.pesoKg = parseFloat(String(document.getElementById('editPesoKg').value || '0').replace(',', '.')) || 0;
+      item.valorTon = parseMoedaBR(document.getElementById('editValorTon').value);
+      item.pessoas = pes;
+      item.pessoasPagar = pagar;
+      item.fornecedor = document.getElementById('editFornecedor').value.trim();
+      item.tipoProduto = document.getElementById('editTipoProduto').value.trim();
+      item.compraCif = !!document.getElementById('editChkCompraCif').checked;
+      item.compraFob = !!document.getElementById('editChkCompraFob').checked;
+      item.vendaCif = !!document.getElementById('editChkVendaCif').checked;
+      item.transfRecebida = !!document.getElementById('editChkTransfRecebida').checked;
+      item.transfEnviada = !!document.getElementById('editChkTransfEnviada').checked;
+
+      salvar();
+      fecharModalEditar();
+      atualizarTudo();
+    }
+
+    function abrirModalNovo() {
+      document.getElementById('novoValorTon').value = document.getElementById('paramValorTon').value || 19;
+      document.getElementById('novoPessoas').value = document.getElementById('paramPessoas').value || 1;
+      document.getElementById('modalNovo').classList.remove('hidden');
+      document.getElementById('modalNovo').classList.add('flex');
+    }
+
+    function fecharModalNovo() {
+      document.getElementById('modalNovo').classList.add('hidden');
+      document.getElementById('modalNovo').classList.remove('flex');
+    }
+
+
+    function aoMudarTotalPessoasRapido() {
+      const pesInput = document.getElementById('rapPessoas');
+      const pagarInput = document.getElementById('rapPessoasPagar');
+      const pes = Math.max(1, parseInt(pesInput.value, 10) || 1);
+      if (parseInt(pagarInput.value, 10) > pes) pagarInput.value = pes;
+      atualizarPreviaRapida();
+    }
+
+    function obterUnidadeRapida() {
+      const sel = document.getElementById('rapUnidade')?.value || 'Toneladas';
+      if (sel === 'Outro') {
+        return document.getElementById('rapUnidadeOutro')?.value.trim() || 'Unidades';
+      }
+      return sel;
+    }
+
+    function parseMoedaBR(val) {
+      if (val === null || val === undefined) return 0;
+      const s = String(val).trim().replace(/\./g, '').replace(',', '.');
+      const n = parseFloat(s);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function formatarValorUnitarioRapido() {
+      const inp = document.getElementById('rapValorTon');
+      if (!inp) return;
+      const num = parseMoedaBR(inp.value);
+      inp.value = num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function aoMudarUnidadeRapida() {
+      const sel = document.getElementById('rapUnidade')?.value || 'Toneladas';
+      const isTon = sel === 'Toneladas';
+      const wrapOutro = document.getElementById('wrapRapUnidadeOutro');
+      const wrapTon = document.getElementById('wrapRapTonAuto');
+      const lblQtd = document.getElementById('lblRapQtd');
+      const lblVal = document.getElementById('lblRapValorUnit');
+      const lblPrev = document.getElementById('lblPreviaQtd');
+      const inpVal = document.getElementById('rapValorTon');
+
+      if (wrapOutro) wrapOutro.classList.toggle('hidden', sel !== 'Outro');
+      if (wrapTon) wrapTon.classList.toggle('hidden', !isTon);
+      if (lblQtd) lblQtd.textContent = isTon ? 'Peso (kg) *' : 'Qtde *';
+      if (lblVal) lblVal.textContent = isTon ? 'R$/Ton' : 'R$/Unid';
+      if (lblPrev) lblPrev.textContent = isTon ? 'Peso em kg:' : 'Quantidade:';
+      if (inpVal) {
+        const valAtual = parseMoedaBR(inpVal.value);
+        if (isTon && valAtual === 1) inpVal.value = '19,00';
+        else if (!isTon && valAtual === 19) inpVal.value = '1,00';
+      }
+      atualizarPreviaRapida();
+    }
+
+    function atualizarPreviaRapida() {
+      const sel = document.getElementById('rapUnidade')?.value || 'Toneladas';
+      const isTon = sel === 'Toneladas';
+      const unLabel = obterUnidadeRapida();
+      const qtdRaw = parseFloat(String(document.getElementById('rapPesoKg').value || '').replace(',', '.')) || 0;
+      const qtdCalc = isTon ? (qtdRaw / 1000) : qtdRaw;
+      const tonInput = document.getElementById('rapPesoTonCalc');
+      if (tonInput) tonInput.value = (qtdRaw / 1000).toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+
+      const valUnit = parseMoedaBR(document.getElementById('rapValorTon').value);
+      const pes = Math.max(1, parseInt(document.getElementById('rapPessoas').value, 10) || 1);
+      const pagarRaw = parseInt(document.getElementById('rapPessoasPagar').value, 10);
+      const pagar = isNaN(pagarRaw) ? pes : Math.max(0, Math.min(pes, pagarRaw));
+
+      const totalCarga = qtdCalc * valUnit;
+      const porPes = totalCarga / pes;
+      const totalAPagar = porPes * pagar;
+
+      document.getElementById('previaKg').textContent = isTon
+        ? (qtdRaw.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg')
+        : (qtdRaw.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' ' + unLabel);
+      document.getElementById('previaTotal').textContent = formatBRL(totalCarga);
+      document.getElementById('previaPorPessoa').textContent = formatBRL(porPes);
+      document.getElementById('previaQtdPagar').textContent = pagar;
+      document.getElementById('previaTotalPagar').textContent = formatBRL(totalAPagar);
+    }
+
+    function salvarLancamentoRapido(e) {
+      if (e) e.preventDefault();
+      const pesoRaw = String(document.getElementById('rapPesoKg').value || '').replace(',', '.');
+      const kg = parseFloat(pesoRaw) || 0;
+      if (kg <= 0) {
+        alert('Informe o Peso (kg) maior que zero para adicionar o lançamento.');
+        document.getElementById('rapPesoKg').focus();
+        return;
+      }
+
+      const pes = Math.max(1, parseInt(document.getElementById('rapPessoas').value, 10) || 1);
+      const pagarRaw = parseInt(document.getElementById('rapPessoasPagar').value, 10);
+      const pessoasPagar = isNaN(pagarRaw) ? pes : Math.max(0, Math.min(pes, pagarRaw));
+
+      const tipoSelecionado = document.getElementById('rapTipo').value;
+      const baseDados = {
+        dataRegistro: document.getElementById('rapData')?.value || obterDataHojeISO(),
+        loja: document.getElementById('rapLoja').value,
+        nfe: document.getElementById('rapNfe').value.trim() || 'S/N',
+        pesoKg: kg,
+        unidade: obterUnidadeRapida(),
+        valorTon: parseMoedaBR(document.getElementById('rapValorTon').value),
+        pessoas: pes,
+        pessoasPagar,
+        fornecedor: document.getElementById('rapFornecedor')?.value.trim() || document.getElementById('recFornecedor')?.value.trim() || '10002891 T.Fertil Gba',
+        tipoProduto: document.getElementById('rapTipoProduto')?.value.trim() || document.getElementById('recTipoProduto')?.value.trim() || 'Adubos / Defensivos',
+        compraCif: !!document.getElementById('chkCompraCif')?.checked,
+        compraFob: !!document.getElementById('chkCompraFob')?.checked,
+        vendaCif: !!document.getElementById('chkVendaCif')?.checked,
+        transfRecebida: !!document.getElementById('chkTransfRecebida')?.checked,
+        transfEnviada: !!document.getElementById('chkTransfEnviada')?.checked,
+        outroPdfAtivo: !!document.getElementById('chkOutroPdf')?.checked,
+        outroPdfTexto: document.getElementById('txtOutroPdf')?.value.trim() || '',
+        obs: ''
+      };
+
+      const agora = Date.now();
+      if (tipoSelecionado === 'Carrego e Descarrego') {
+        lancamentos.unshift({ ...baseDados, id: agora + 1, tipo: 'Descarrego' });
+        lancamentos.unshift({ ...baseDados, id: agora, tipo: 'Carrego' });
+      } else {
+        lancamentos.unshift({ ...baseDados, id: agora, tipo: tipoSelecionado });
+      }
+
+      salvar();
+      // Zera apenas os campos essenciais da nova nota; mantém marcações, fornecedor, produto, unidade, valor e pessoas
+      document.getElementById('rapNfe').value = '';
+      document.getElementById('rapPesoKg').value = '';
+      atualizarPreviaRapida();
+      atualizarTudo();
+      document.getElementById('rapNfe').focus();
+    }
+
+    function salvarLancamento(e) {
+      e.preventDefault();
+      const tipoModal = document.getElementById('novoTipo').value;
+      const baseModal = {
+        loja: document.getElementById('novoLoja').value,
+        nfe: document.getElementById('novoNfe').value.trim() || '-',
+        pesoKg: parseFloat(document.getElementById('novoPesoKg').value) || 0,
+        valorTon: parseFloat(document.getElementById('novoValorTon').value) || 19,
+        pessoas: Math.max(1, parseInt(document.getElementById('novoPessoas').value, 10) || 1),
+        obs: document.getElementById('novoObs').value.trim()
+      };
+      const agoraModal = Date.now();
+      if (tipoModal === 'Carrego e Descarrego') {
+        lancamentos.unshift({ ...baseModal, id: agoraModal + 1, tipo: 'Descarrego' });
+        lancamentos.unshift({ ...baseModal, id: agoraModal, tipo: 'Carrego' });
+      } else {
+        lancamentos.unshift({ ...baseModal, id: agoraModal, tipo: tipoModal });
+      }
+      salvar();
+      fecharModalNovo();
+      e.target.reset();
+      atualizarTudo();
+    }
+
+    function gerarPDF() {
+      const baseFiltrados = obterFiltrados();
+      const todos = selecionados.size > 0 ? baseFiltrados.filter(i => selecionados.has(i.id)) : baseFiltrados;
+      if (!todos.length) return alert('Nenhum lançamento selecionado para gerar o recibo em PDF.');
+
+      const carregos = todos.filter(i => i.tipo === 'Carrego');
+      const descarregos = todos.filter(i => i.tipo === 'Descarrego');
+      const outros = todos.filter(i => i.tipo !== 'Carrego' && i.tipo !== 'Descarrego');
+
+      const grupos = [];
+      if (carregos.length > 0) grupos.push({ itens: carregos, tipoLabel: 'Carrego' });
+      if (descarregos.length > 0) grupos.push({ itens: descarregos, tipoLabel: 'Descarrego' });
+      if (outros.length > 0) grupos.push({ itens: outros, tipoLabel: 'Outros' });
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+
+      const dataSelecionada = document.getElementById('rapData')?.value || (todos.find(i => i.dataRegistro)?.dataRegistro) || obterDataHojeISO();
+      const pData = String(dataSelecionada).split('-');
+      const dataStr = pData.length === 3 ? `${pData[2]}-${pData[1]}-${pData[0]}` : formatarDataBR(obterDataHojeISO()).replace(/\//g, '-');
+
+      grupos.forEach((grupo, idx) => {
+        if (idx > 0) doc.addPage();
+        desenharPaginaRecibo(doc, grupo.itens, dataStr, grupo.tipoLabel);
+      });
+
+      const sufixo = grupos.length === 1 ? `_${grupos[0].tipoLabel}` : '_Carrego_e_Descarrego';
+      doc.save(`Recibo_Cabiceiro_TerraFertil${sufixo}_${dataStr}.pdf`);
+    }
+
+    function desenharPaginaRecibo(doc, filtrados, dataStr, tipoGrupo) {
+      const nomeCabaceiro = document.getElementById('recNomeCabaceiro')?.value.trim() || 'Jose Maria de Sousa Silva';
+      const cpfCabaceiro = document.getElementById('recCpfCabaceiro')?.value.trim() || '635.268.633-85';
+      const fornPadrao = document.getElementById('recFornecedor')?.value.trim() || '10002891 T.Fertil Gba';
+      const prodPadrao = document.getElementById('recTipoProduto')?.value.trim() || 'Adubos / Defensivos';
+
+      // ================================================================
+      // 1. LOGO OFICIAL "Terra Fértil" (imagem exata incorporada)
+      // ================================================================
+      const LOGO_TERRA_FERTIL = 'data:image/png;base64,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';
+      doc.addImage(LOGO_TERRA_FERTIL, 'PNG', 14, 8.5, 32.83, 18.0);
+
+      // ================================================================
+      // 2. RAZÃO SOCIAL CENTRALIZADA (Negrito Itálico)
+      // ================================================================
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(13);
+      doc.setTextColor(0, 0, 0);
+      doc.text('Terra Fértil Com e Repres Ltda', 105, 31, { align: 'center' });
+
+      // ================================================================
+      // 3. FAIXA DE TÍTULO COM BORDA GROSSA
+      // ================================================================
+      const bannerY = 35.5;
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.75);
+      doc.rect(14, bannerY, 182, 9.5, 'S');
+
+      doc.setFont('helvetica', 'bolditalic');
+      doc.setFontSize(11);
+      const t1 = 'RECIBO DE CARGA E DESCARGA DE MERCADORIA  |  ';
+      const t2 = 'Controle interno';
+      const w1 = doc.getTextWidth(t1);
+      const w2 = doc.getTextWidth(t2);
+      const startX = 105 - (w1 + w2) / 2;
+
+      doc.setTextColor(0, 0, 0);
+      doc.text(t1, startX, bannerY + 6.4);
+      doc.setTextColor(15, 46, 95); // azul escuro igual à imagem
+      doc.text(t2, startX + w1, bannerY + 6.4);
+
+      // ================================================================
+      // 4. DADOS À ESQUERDA (sem bordas) + CAIXA "Tipo de Operação:" À DIREITA
+      // ================================================================
+      const infoY = bannerY + 16;
+      doc.setTextColor(0, 0, 0);
+      doc.setFontSize(9);
+
+      const labels = ['Data da Operação:', 'Unidade:', 'Nome do Cabaceiro:', 'CPF:'];
+      const vals = [dataStr, 'Guaraciaba do Norte - Ce', nomeCabaceiro, cpfCabaceiro];
+      labels.forEach((lbl, idx) => {
+        const ly = infoY + idx * 6.2;
+        doc.setFont('helvetica', 'bold');
+        doc.text(lbl, 14, ly);
+        doc.setFont('helvetica', 'normal');
+        doc.text(vals[idx], 49, ly);
+      });
+
+      // Caixa direita: Tipo de Operação
+      const boxX = 122;
+      const boxY = bannerY + 12.2;
+      const boxW = 74;
+      const temOutroNoPdf = (!!document.getElementById('chkOutroPdf')?.checked && (document.getElementById('txtOutroPdf')?.value.trim() || '')) || filtrados.some(i => i.outroPdfAtivo && i.outroPdfTexto);
+      const boxH = temOutroNoPdf ? 31.5 : 26.5;
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.5);
+      doc.rect(boxX, boxY, boxW, boxH, 'S');
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.text('Tipo de Operação:', boxX + boxW / 2, boxY + 4.8, { align: 'center' });
+
+      const tiposPresentes = new Set(filtrados.map(i => i.tipo));
+      const drawOpcao = (cx, cy, texto, marcado) => {
+        doc.setDrawColor(0, 0, 0);
+        doc.setLineWidth(0.3);
+        if (marcado) {
+          doc.setFillColor(239, 68, 68); // círculo vermelho preenchido igual à imagem
+          doc.circle(cx + 1.6, cy - 1.1, 1.8, 'FD');
+        } else {
+          doc.rect(cx, cy - 2.7, 3.2, 3.2, 'S');
+        }
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(0, 0, 0);
+        doc.text(texto, cx + 4.8, cy);
+      };
+
+      const temCompraCif = !!document.getElementById('chkCompraCif')?.checked || filtrados.some(i => i.compraCif);
+      const temCompraFob = !!document.getElementById('chkCompraFob')?.checked || filtrados.some(i => i.compraFob);
+      const temVendaCif = !!document.getElementById('chkVendaCif')?.checked || filtrados.some(i => i.vendaCif);
+      const temTransfRecebida = !!document.getElementById('chkTransfRecebida')?.checked || filtrados.some(i => i.transfRecebida);
+      const temTransfEnviada = !!document.getElementById('chkTransfEnviada')?.checked || filtrados.some(i => i.transfEnviada);
+
+      // Coluna esquerda da caixa
+      drawOpcao(boxX + 3, boxY + 10.5, 'Compra CIF', temCompraCif);
+      drawOpcao(boxX + 3, boxY + 16.5, 'Compra FOB', temCompraFob);
+      drawOpcao(boxX + 3, boxY + 22.5, 'Venda CIF', temVendaCif);
+
+      const outroAtivo = !!document.getElementById('chkOutroPdf')?.checked || filtrados.some(i => i.outroPdfAtivo);
+      const outroTextoLive = document.getElementById('txtOutroPdf')?.value.trim() || '';
+      const outroTextoItem = (filtrados.find(i => i.outroPdfTexto) || {}).outroPdfTexto || '';
+      const outroTextoFinal = outroTextoLive || outroTextoItem;
+
+      // Coluna direita da caixa
+      drawOpcao(boxX + 35, boxY + 10.5, 'Transferência Recebida', temTransfRecebida);
+      drawOpcao(boxX + 35, boxY + 16.5, 'Transferência Enviada', temTransfEnviada);
+      const temMovimentacao = tiposPresentes.has('Movimentação') || tipoGrupo === 'Outros';
+      const labelCarregoDesc = (tipoGrupo === 'Descarrego' || (tiposPresentes.has('Descarrego') && !tiposPresentes.has('Carrego')))
+        ? 'Descarrego'
+        : (tiposPresentes.has('Carrego') ? 'Carrego' : (temMovimentacao ? 'Movimentação' : 'Carrego'));
+      drawOpcao(boxX + 35, boxY + 22.5, labelCarregoDesc, tiposPresentes.has('Carrego') || tiposPresentes.has('Descarrego') || temMovimentacao);
+
+      // Se a caixinha editável estiver marcada e preenchida, exibe logo abaixo dentro da caixa
+      if (outroAtivo && outroTextoFinal) {
+        drawOpcao(boxX + 3, boxY + 28.0, outroTextoFinal, true);
+      }
+
+      // ================================================================
+      // 5. TABELA PRINCIPAL (7 colunas exatas, cabeçalho branco, 14 linhas)
+      // ================================================================
+      let somaTotalAPagar = 0;
+      const linhas = filtrados.map(i => {
+        const isTon = !i.unidade || i.unidade === 'Toneladas';
+        const unLabel = i.unidade || 'Toneladas';
+        const qtdBase = isTon ? (i.pesoKg / 1000) : i.pesoKg;
+        const pes = Math.max(1, i.pessoas || 1);
+        const pagar = (typeof i.pessoasPagar === 'number') ? Math.max(0, Math.min(pes, i.pessoasPagar)) : pes;
+        const qtdProRata = (qtdBase / pes) * pagar;
+        const valorLinha = qtdProRata * i.valorTon;
+        somaTotalAPagar += valorLinha;
+
+        return [
+          i.fornecedor || fornPadrao,
+          i.nfe,
+          i.tipoProduto || prodPadrao,
+          isTon
+            ? qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+            : qtdProRata.toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: 2 }),
+          unLabel,
+          i.valorTon.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+          formatBRL(valorLinha)
+        ];
+      });
+
+      while (linhas.length < 14) {
+        linhas.push(['', '', '', '', '', '', '']);
+      }
+
+      // Linha de TOTAL (borda superior fechando todas as colunas e apenas as 2 últimas com caixa completa)
+      linhas.push([
+        { content: '', colSpan: 5, styles: { lineWidth: { top: 0.25, right: 0, bottom: 0, left: 0 }, fillColor: [255, 255, 255] } },
+        { content: 'TOTAL', styles: { fontStyle: 'bold', halign: 'center', fillColor: [255, 255, 255], lineWidth: 0.25 } },
+        { content: formatBRL(somaTotalAPagar), styles: { fontStyle: 'bold', halign: 'right', fillColor: [255, 255, 255], lineWidth: 0.25 } }
+      ]);
+
+      doc.autoTable({
+        startY: boxY + boxH + 7,
+        head: [['Cód. Fornecedor', 'Nota Fiscal', 'Tipo de Produto', 'Qtde', 'Unidade de\nMedida', 'V.Unitário (R$)', 'V. Total ($)']],
+        body: linhas,
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: 8.5,
+          cellPadding: 2,
+          textColor: [0, 0, 0],
+          lineColor: [0, 0, 0],
+          lineWidth: 0.25,
+          halign: 'center',
+          valign: 'middle',
+          minCellHeight: 6.5
+        },
+        headStyles: {
+          fillColor: [255, 255, 255],
+          textColor: [0, 0, 0],
+          fontStyle: 'normal',
+          halign: 'center',
+          valign: 'middle',
+          minCellHeight: 13
+        },
+        columnStyles: {
+          0: { halign: 'left', cellWidth: 36 },
+          1: { halign: 'center', cellWidth: 23 },
+          2: { halign: 'center', cellWidth: 36 },
+          3: { halign: 'center', cellWidth: 18 },
+          4: { halign: 'center', cellWidth: 23 },
+          5: { halign: 'center', cellWidth: 22 },
+          6: { halign: 'left', cellWidth: 24 }
+        },
+        margin: { left: 14, right: 14 }
+      });
+
+      // ================================================================
+      // 6. TEXTO DE ATESTADO CENTRALIZADO EM ITÁLICO
+      // ================================================================
+      const fy = doc.lastAutoTable.finalY + 14;
+      doc.setFont('helvetica', 'italic');
+      doc.setFontSize(9);
+      doc.setTextColor(0, 0, 0);
+      const declaracao = 'Este recibo atesta o pagamento realizado ao cabeceiro referente às atividades de carga e/ou descarga, conforme acordado na política de remuneração vigente da empresa Terra Fértil Com e Repres Ltda. Os valores expressos neste recibo estão em total conformidade com os termos estabelecidos na referida política.';
+      const splitDecl = doc.splitTextToSize(declaracao, 172);
+      doc.text(splitDecl, 105, fy, { align: 'center' });
+
+      // ================================================================
+      // 7. TRÊS ASSINATURAS
+      // ================================================================
+      const sy = fy + 29;
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(8.5);
+      doc.setDrawColor(0, 0, 0);
+      doc.setLineWidth(0.3);
+
+      doc.line(22, sy, 92, sy);
+      doc.text('Assinatura do Cabeceiro', 57, sy + 4.5, { align: 'center' });
+
+      doc.line(118, sy, 188, sy);
+      doc.text('Assinatura do Gestor Responsável', 153, sy + 4.5, { align: 'center' });
+
+      const sy2 = sy + 22;
+      doc.line(70, sy2, 140, sy2);
+      doc.text('Assinatura do Caixa Responsável', 105, sy2 + 4.5, { align: 'center' });
+
+    }
+
+    function copiarWhatsApp() {
+      const baseFiltrados = obterFiltrados();
+      const filtrados = selecionados.size > 0 ? baseFiltrados.filter(i => selecionados.has(i.id)) : baseFiltrados;
+      if (!filtrados.length) return alert('Nenhum lançamento.');
+      let totalValor = 0, totalTon = 0;
+      let txt = `*FECHAMENTO CARGA E DESCARGA - TERRA FÉRTIL*\n\n`;
+      filtrados.forEach(i => {
+        const ton = i.pesoKg / 1000;
+        const tot = ton * i.valorTon;
+        totalTon += ton;
+        totalValor += tot;
+        txt += `• ${i.loja} | ${i.tipo} | NFE ${i.nfe} | ${i.pesoKg} kg → *${formatBRL(tot)}*\n`;
+      });
+      txt += `\n*Peso Total:* ${totalTon.toFixed(3)} ton\n*Total a Pagar:* ${formatBRL(totalValor)}`;
+      navigator.clipboard.writeText(txt).then(() => alert('Resumo copiado para colar no WhatsApp!'));
+    }
+
+    function exportarExcel() {
+      const baseFiltrados = obterFiltrados();
+      const filtrados = selecionados.size > 0 ? baseFiltrados.filter(i => selecionados.has(i.id)) : baseFiltrados;
+      const dados = filtrados.map(i => {
+        const ton = i.pesoKg / 1000;
+        const tot = ton * i.valorTon;
+        return {
+          Loja: i.loja,
+          Tipo: i.tipo,
+          NFE: i.nfe,
+          Peso_kg: i.pesoKg,
+          Toneladas: ton,
+          Valor_Ton: i.valorTon,
+          Valor_Total: tot,
+          Pessoas: i.pessoas,
+          Por_Pessoa: tot / Math.max(1, i.pessoas || 1)
+        };
+      });
+      const ws = XLSX.utils.json_to_sheet(dados);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Carga_Descarga');
+      XLSX.writeFile(wb, 'Carga_Descarga_TerraFertil.xlsx');
+    }
+
+    function exportarBackup() {
+      const blob = new Blob([JSON.stringify(lancamentos)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `backup_carga_descarga_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    }
+
+    function restaurarBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          lancamentos = JSON.parse(ev.target.result);
+          salvar();
+          atualizarTudo();
+          alert('Backup restaurado com sucesso!');
+        } catch {
+          alert('Arquivo inválido.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function toggleModoEscuro() {
+      document.body.classList.toggle('dark-mode');
+    }
+
+    window.onload = () => {
+      const salvo = localStorage.getItem(STORAGE_KEY);
+      lancamentos = salvo ? JSON.parse(salvo) : DADOS_INICIAIS;
+      const histSalvo = localStorage.getItem(HISTORICO_KEY);
+      if (histSalvo) {
+        try { historico = JSON.parse(histSalvo); } catch { historico = []; }
+      }
+      const rapDataEl = document.getElementById('rapData');
+      if (rapDataEl && !rapDataEl.value) rapDataEl.value = obterDataHojeISO();
+      verificarViradaDeDia();
+      salvarHistorico();
+      carregarFornecedores();
+      atualizarTudo();
+    };
+  </script>
+</body>
+</html>
