@@ -705,7 +705,6 @@
       </div>
       <form onsubmit="salvarEdicaoLancamento(event)" class="p-6 space-y-3.5 text-xs">
         <input type="hidden" id="editId" />
-        <input type="hidden" id="editOrigem" value="hoje" />
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Rec.</label>
@@ -725,7 +724,6 @@
             <select id="editTipo" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-semibold">
               <option value="Carrego">Carrego</option>
               <option value="Descarrego">Descarrego</option>
-              <option value="Carrego e Descarrego">Carrego / Descarrego</option>
               <option value="Movimentação">Movimentação</option>
               <option value="Transferência">Transferência</option>
             </select>
@@ -1115,10 +1113,7 @@
             <td class="py-2 px-2 text-center font-semibold">${qtdTxt}</td>
             <td class="py-2 px-2 text-center text-slate-600">${formatBRL(i.valorTon)}</td>
             <td class="py-2 px-2 text-center bg-sky-50/40 font-extrabold text-sky-800">${formatBRL(valorLinha)}</td>
-            <td class="py-2 px-2 text-center whitespace-nowrap">
-              <button onclick="abrirModalEditar(${i.id}, 'historico')" class="text-slate-400 hover:text-sky-600 cursor-pointer mr-2" title="Editar recibo / lançamento">
-                <i class="fa-solid fa-pen-to-square"></i>
-              </button>
+            <td class="py-2 px-2 text-center">
               <button onclick="removerItemHistorico(${i.id})" class="text-slate-400 hover:text-rose-600 cursor-pointer" title="Excluir do histórico">
                 <i class="fa-solid fa-trash-can"></i>
               </button>
@@ -1744,14 +1739,11 @@
       if (lblQtd) lblQtd.textContent = isTon ? 'Peso (kg) *' : 'Qtde *';
     }
 
-    function abrirModalEditar(id, origem = 'hoje') {
-      const listaFonte = origem === 'historico' ? historico : lancamentos;
-      const item = listaFonte.find(x => x.id === id);
+    function abrirModalEditar(id) {
+      const item = lancamentos.find(x => x.id === id);
       if (!item) return;
 
       document.getElementById('editId').value = item.id;
-      const elOrigem = document.getElementById('editOrigem');
-      if (elOrigem) elOrigem.value = origem;
       document.getElementById('editLoja').value = item.loja || 'Rec. 01';
       document.getElementById('editTipo').value = item.tipo || 'Carrego';
       document.getElementById('editData').value = item.dataRegistro || obterDataHojeISO();
@@ -1816,8 +1808,7 @@
     function salvarEdicaoLancamento(e) {
       e.preventDefault();
       const id = Number(document.getElementById('editId').value);
-      const origem = document.getElementById('editOrigem')?.value || 'hoje';
-      const item = (origem === 'historico' ? historico : lancamentos).find(x => x.id === id);
+      const item = lancamentos.find(x => x.id === id);
       if (!item) return;
 
       const selUn = document.getElementById('editUnidade').value;
@@ -1829,10 +1820,8 @@
       const pagarRaw = parseInt(document.getElementById('editPessoasPagar').value, 10);
       const pagar = isNaN(pagarRaw) ? pes : Math.max(0, Math.min(pes, pagarRaw));
 
-      const tipoEscolhido = document.getElementById('editTipo').value;
-
       item.loja = document.getElementById('editLoja').value;
-      item.tipo = (tipoEscolhido === 'Carrego e Descarrego') ? 'Carrego' : tipoEscolhido;
+      item.tipo = document.getElementById('editTipo').value;
       item.dataRegistro = document.getElementById('editData').value || obterDataHojeISO();
       item.nfe = document.getElementById('editNfe').value.trim() || 'S/N';
       item.unidade = unidadeFinal;
@@ -1848,34 +1837,10 @@
       item.transfRecebida = !!document.getElementById('editChkTransfRecebida').checked;
       item.transfEnviada = !!document.getElementById('editChkTransfEnviada').checked;
 
-      const copiaDescarrego = (tipoEscolhido === 'Carrego e Descarrego')
-        ? { ...item, id: Date.now() + 1, tipo: 'Descarrego' }
-        : null;
-
-      if (origem === 'historico') {
-        if (copiaDescarrego) {
-          historico.unshift(copiaDescarrego);
-        }
-        salvarHistorico();
-        const itemHoje = lancamentos.find(x => x.id === id);
-        if (itemHoje) {
-          Object.assign(itemHoje, item);
-          if (copiaDescarrego) lancamentos.unshift({ ...copiaDescarrego });
-          salvar();
-        }
-        fecharModalEditar();
-        renderizarHistorico();
-        atualizarTudo();
-      } else {
-        if (copiaDescarrego) {
-          lancamentos.unshift(copiaDescarrego);
-        }
-        salvar();
-        sincronizarItemNoHistorico(item);
-        if (copiaDescarrego) sincronizarItemNoHistorico(copiaDescarrego);
-        fecharModalEditar();
-        atualizarTudo();
-      }
+      salvar();
+      sincronizarItemNoHistorico(item);
+      fecharModalEditar();
+      atualizarTudo();
     }
 
     function abrirModalNovo() {
