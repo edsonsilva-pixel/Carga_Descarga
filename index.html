@@ -505,6 +505,10 @@
               <button onclick="exportarHistoricoExcel()" class="text-xs bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-file-excel text-emerald-600"></i> Exportar Excel
               </button>
+              <label for="inputImportarHistoricoExcel" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer shadow-sm" title="Subir planilha .xlsx / .xls exportada anteriormente">
+                <i class="fa-solid fa-file-import"></i> Importar Excel
+              </label>
+              <input type="file" id="inputImportarHistoricoExcel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarHistoricoExcel(this.files[0]); this.value='';" />
               <button onclick="gerarPDFHistorico()" class="text-xs bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-file-pdf text-rose-400"></i> Gerar PDF Filtrado
               </button>
@@ -1230,6 +1234,102 @@
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'Historico');
       XLSX.writeFile(wb, `Historico_TerraFertil_${obterDataHojeISO()}.xlsx`);
+    }
+
+    function converterDataParaISO(valor) {
+      if (!valor) return obterDataHojeISO();
+      const s = String(valor).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (m) {
+        return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+      }
+      if (!isNaN(valor) && Number(valor) > 30000) {
+        const dt = new Date(Math.round((Number(valor) - 25569) * 86400 * 1000));
+        if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+      }
+      return obterDataHojeISO();
+    }
+
+    async function importarHistoricoExcel(file) {
+      if (!file) return;
+      try {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sheetName = wb.SheetNames[0];
+        const ws = wb.Sheets[sheetName];
+        const linhas = XLSX.utils.sheet_to_json(ws, { defval: '' });
+
+        if (!linhas.length) {
+          alert('A planilha selecionada está vazia.');
+          return;
+        }
+
+        let adicionados = 0;
+        let ignorados = 0;
+        let idBase = Date.now();
+
+        linhas.forEach((row, idx) => {
+          const dataISO = converterDataParaISO(row.Data ?? row.data ?? row.DATA ?? '');
+          const loja = String(row.Loja ?? row.Rec ?? row['Rec.'] ?? row.loja ?? 'Rec. 01').trim() || 'Rec. 01';
+          const tipo = String(row.Tipo ?? row.tipo ?? row.TIPO ?? 'Carrego').trim() || 'Carrego';
+          const nfe = String(row.NFE ?? row.nfe ?? row['Nº NFE'] ?? 'S/N').trim() || 'S/N';
+          const fornecedor = String(row.Fornecedor ?? row.fornecedor ?? '').trim();
+          const tipoProduto = String(row.Produto ?? row.produto ?? row['Tipo de Produto'] ?? '').trim();
+          const unidade = String(row.Unidade ?? row.unidade ?? 'Toneladas').trim() || 'Toneladas';
+
+          const parseNum = (v, def = 0) => {
+            if (typeof v === 'number') return isNaN(v) ? def : v;
+            const n = parseFloat(String(v || '').replace(/\./g, '').replace(',', '.'));
+            return isNaN(n) ? def : n;
+          };
+
+          const pesoKg = parseNum(row.Qtde_Informada ?? row.Peso_kg ?? row.Qtde ?? 0, 0);
+          const valorTon = parseNum(row.Valor_Unitario ?? row.Valor_Ton ?? row['V. Unit.'] ?? 19, 19);
+          const pessoas = Math.max(1, Math.round(parseNum(row.Pessoas ?? 1, 1)));
+          const pagarRaw = Math.round(parseNum(row.A_Pagar ?? pessoas, pessoas));
+          const pessoasPagar = Math.max(0, Math.min(pessoas, pagarRaw));
+
+          // Evita duplicar exatamente o mesmo lançamento
+          const jaExiste = historico.some(h =>
+            (h.dataRegistro || '') === dataISO &&
+            (h.loja || '') === loja &&
+            (h.tipo || '') === tipo &&
+            String(h.nfe || '') === nfe &&
+            Math.abs(Number(h.pesoKg || 0) - pesoKg) < 0.001 &&
+            Math.abs(Number(h.valorTon || 0) - valorTon) < 0.001 &&
+            (h.fornecedor || '') === fornecedor
+          );
+
+          if (jaExiste) {
+            ignorados++;
+            return;
+          }
+
+          historico.unshift({
+            id: idBase + idx,
+            dataRegistro: dataISO,
+            loja,
+            tipo,
+            nfe,
+            fornecedor,
+            tipoProduto,
+            unidade,
+            pesoKg,
+            valorTon,
+            pessoas,
+            pessoasPagar,
+            obs: ''
+          });
+          adicionados++;
+        });
+
+        salvarHistorico();
+        renderizarHistorico();
+        alert(`Importação concluída!\n\n• ${adicionados} registro(s) adicionado(s) ao Histórico.\n• ${ignorados} duplicado(s) ignorado(s).`);
+      } catch (err) {
+        alert('Erro ao importar planilha Excel: ' + err.message);
+      }
     }
 
     // Dados iniciais extraídos diretamente da planilha VALOR DE CARGA E DESCARGA.xlt
